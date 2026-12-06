@@ -10,7 +10,7 @@
 <meta property="og:title" content="마인드풀링 MINDFULING · 매일의 평범한 순간에 깃든 마음챙김">
 <meta property="og:description" content="어려운 명상을 누구나 이해할 수 있도록, 쉽고 다정한 언어로 풀어내는 마음챙김 브랜드">
 <!-- 대표 이미지: 깃허브 주소가 정해지면 https://아이디.github.io/저장소이름/og-image.png 처럼 전체 주소로 바꿔주세요 -->
-<meta property="og:image" content="https://mindfuling.co.kr/og-image.png">
+<meta property="og:image" content="https://mindfuling.co.kr/og-image.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ko_KR">
@@ -2723,6 +2723,8 @@ window.MF_SITE = {
   function kick() { if (!raf && visible && !gated()) { last = 0; raf = requestAnimationFrame(frame); } }
   window.mfMapReplay = function () { if (expanded) collapse(); started = false; L1.forEach(function (n) { n.t = 0; }); kick(); };   // 가운데 별에서 첫째 단어들이 다시 피어남
   window.mfMapKick = function () { kick(); };
+  /* 일부 휴대폰에서 지도가 투명할 때 그려진 가운데 별이 나중에 다시 그려지지 않아 사라지던 것: 다 나타난 뒤 새로 붙여 다시 그리게 함 */
+  window.mfMapRefresh = function () { var el = root.el, nd = el.querySelector('.mf-nd'); el.parentNode.appendChild(el); if (nd) { nd.style.outline = '0.01px solid transparent'; requestAnimationFrame(function () { nd.style.outline = ''; }); } kick(); };
 
   layout(); pitch = P0;
   draw();
@@ -2746,7 +2748,7 @@ window.MF_SITE = {
   var stage = box.querySelector('.mf-dusk-stage'), scene = box.querySelector('.mf-dusk-scene');
   var mapBox = box.querySelector('.mf-dusk-map');
   var pool = scene.querySelector('path[fill="url(#oasPool)"]');
-  function startMapNow() { mapBox.classList.remove('is-wait'); mapBox.classList.add('is-on'); if (window.mfMapKick) window.mfMapKick(); }
+  function startMapNow() { mapBox.classList.remove('is-wait'); mapBox.classList.add('is-on'); if (window.mfMapKick) window.mfMapKick(); if (window.mfMapRefresh) setTimeout(window.mfMapRefresh, 300); }
   if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !pool) { box.classList.add('is-static'); startMapNow(); return; }
   var skyD = box.querySelector('.is-dusk'), skyN = box.querySelector('.is-night'), sun = box.querySelector('.mf-dusk-sun'), skySt = box.querySelector('.mf-dusk-skystars');
   var head = box.querySelector('.mf-dusk-head'), cv = box.querySelector('.mf-dusk-deep'), ctx = cv.getContext('2d');
@@ -2866,7 +2868,7 @@ window.MF_SITE = {
     }
   }
 
-  var mapOn = false;
+  var mapOn = false, mapFresh = false;
   function apply(p) {
     var a = smoother(seg(p, 0, 0.24)), n = smoother(seg(p, 0.28, 0.5));
     skyD.style.opacity = a.toFixed(3); skyN.style.opacity = n.toFixed(3);
@@ -2886,6 +2888,8 @@ window.MF_SITE = {
     if (p >= 0.88 && !mapOn) { mapOn = true; mapBox.classList.remove('is-wait'); mapBox.classList.add('is-on'); if (window.mfMapReplay) window.mfMapReplay(); }
     else if (p < 0.84 && mapOn) { mapOn = false; mapBox.classList.add('is-wait'); mapBox.classList.remove('is-on'); }
     hint.style.opacity = smoother(seg(p, 0.94, 0.99)).toFixed(3);
+    if (m >= 0.999 && !mapFresh) { mapFresh = true; if (window.mfMapRefresh) { window.mfMapRefresh(); setTimeout(window.mfMapRefresh, 600); } }
+    else if (m < 0.98) mapFresh = false;
   }
 
   // 스크롤을 부드럽게 따라가고(관성), 화면에 보이는 동안 물속은 계속 살아 움직임. 메뉴로 크게 건너뛰면 바로 맞춤
