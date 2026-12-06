@@ -2212,7 +2212,7 @@ window.MF_SITE = {
   (function () {
     var defs = document.createElementNS(NS, 'defs'), bg = document.createElementNS(NS, 'rect');
     lmask.setAttribute('id', maskId); lmask.setAttribute('maskUnits', 'userSpaceOnUse');
-    [lmask, bg].forEach(function (e) { e.setAttribute('x', '-4000'); e.setAttribute('y', '-4000'); e.setAttribute('width', '9000'); e.setAttribute('height', '9000'); });
+    lmask.mfBg = bg;
     bg.setAttribute('fill', '#fff'); lmask.appendChild(bg); defs.appendChild(lmask); svg.appendChild(defs);
   })();
   var edgeG = document.createElementNS(NS, 'g'); edgeG.setAttribute('mask', 'url(#' + maskId + ')'); svg.appendChild(edgeG);
@@ -2292,6 +2292,7 @@ window.MF_SITE = {
   }
   function layout() {
     W = map.clientWidth; H = map.clientHeight;
+    [lmask, lmask.mfBg].forEach(function (e) { e.setAttribute('x', '-80'); e.setAttribute('y', '-80'); e.setAttribute('width', String(W + 160)); e.setAttribute('height', String(H + 160)); });   // 마스크는 지도 크기만큼만(너무 크면 휴대폰에서 스크롤 중 그림이 사라짐)
     narrow = W < 820; small = W < 560;
     F = small ? 1150 : 1000;                          // 휴대폰: 원근을 약하게 — 앞뒤 단어가 위아래로 붙지 않게
     PF = small ? 0.18 : 0.2; P0 = small ? 0.42 : 0.3;
@@ -2680,7 +2681,7 @@ window.MF_SITE = {
         n.me.setAttribute('cx', x.toFixed(1)); n.me.setAttribute('cy', y.toFixed(1)); n.me.setAttribute('rx', (er * n.ra).toFixed(1)); n.me.setAttribute('ry', (er * n.rb).toFixed(1));
         if (er) n.me.setAttribute('transform', 'rotate(' + n.rt + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'); }
       var st = n.el.style;
-      st.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' + sc.toFixed(3) + ')';
+      st.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-50%) scale(' + sc.toFixed(3) + ')';
       st.opacity = op.toFixed(3);
       st.zIndex = String(1000 - Math.round(r[2]) + (n.level === 2 ? 600 : 0));
       st.visibility = op > 0.02 ? 'visible' : 'hidden';
@@ -2786,7 +2787,8 @@ window.MF_SITE = {
     W = st.width; H = st.height;
     P.cx = r.left + r.width / 2 - st.left; P.cy = r.top + r.height / 2 - st.top; P.rx = r.width / 2; P.ry = r.height / 2;
     dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var nw = Math.round(W * dpr), nh = Math.round(H * dpr);
+    if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; if (cur >= 0) draw(cur, performance.now() / 1000); }   // 크기를 바꾸면 캔버스가 지워지므로 바로 다시 그림(휴대폰 주소창이 나타날 때 오아시스가 비치던 것)
   }
   // 작은 빛(영혼): 깊은 물속을 자유롭게 헤엄치다 화면 한가운데(마인드맵의 가운데 별 자리)에 멈춰 북극성이 됨
   function soulAt(p, t) {
@@ -2868,8 +2870,11 @@ window.MF_SITE = {
     }
   }
 
-  var mapOn = false, mapFresh = false;
+  var mapOn = false, mapFresh = false, underHidden = null;
+  var under = Array.prototype.slice.call(box.querySelectorAll('.mf-dusk-sky,.mf-dusk-sun,.mf-dusk-skystars,.mf-dusk-head,.mf-dusk-scene'));
   function apply(p) {
+    var hideU = p > 0.5;   // 물속 그림이 화면을 다 덮은 뒤: 그 아래 그림은 숨김(휴대폰에서 스크롤 중 비쳐 보이지 않게)
+    if (hideU !== underHidden) { underHidden = hideU; under.forEach(function (e) { e.style.visibility = hideU ? 'hidden' : ''; }); }
     var a = smoother(seg(p, 0, 0.24)), n = smoother(seg(p, 0.28, 0.5));
     skyD.style.opacity = a.toFixed(3); skyN.style.opacity = n.toFixed(3);
     sun.style.transform = 'translate(-50%,-50%) translateY(' + (0.42 * H * a).toFixed(1) + 'px)'; sun.style.opacity = (1 - 0.85 * a).toFixed(3);
