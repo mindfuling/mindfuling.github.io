@@ -807,11 +807,9 @@ html #mf-burger{display:flex!important}
 @media (max-height:500px){
 html #mf-menu{gap:clamp(8px,3.4vh,22px)!important;overflow-y:auto}
 }
-@media (min-width:980px) and (max-width:1099px){
-html #mf-rail a>span:first-child{display:none!important}
-html #mf-rail a:hover>span:first-child,html #mf-rail a:focus-visible>span:first-child{display:block!important}
-html #mf-rail a{padding:9px;margin:-9px}
-html #mf-rail a::before{display:none!important}
+/* 사이드바 글자가 있는 화면 중 좁은 쪽: 일정 달력이 글자 밑으로 들어가지 않게 달력 폭을 줄임(1140px 이상은 그대로 900px) */
+@media (min-width:980px){
+html #schedule{max-width:min(900px,calc(100vw - 240px))!important}
 }
 html #mf-rail a::before{content:"";position:absolute;left:-6px;right:16px;top:50%;height:20px;margin-top:-10px;z-index:-1;pointer-events:none;background:var(--mf-mask,transparent);opacity:0}
 html #mf-rail a.mf-rl-mask::before{opacity:1;transition:opacity .3s}
