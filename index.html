@@ -1419,6 +1419,11 @@ html.mf-js .mf-oa-trails.mf-tr-draw path,.mf-oa-trails.mf-tr-draw path{opacity:1
 .mf-bk-mast .mf-wm{height:24px}
 @media (max-width:760px){.mf-wm-foot .mf-wm{height:27px}.mf-bk-mast .mf-wm{height:22px}}
 </style>
+<style id="mf-th-near-css">
+/* 오아시스 주제 모양 움직임: 그 오아시스가 화면에 올라오기 전에는 첫 장면에 멈춰 있다가, 올라오면 처음부터 시작. 화면 밖으로 나가면 처음으로 되감음 */
+html.mf-near-on .mf-oa:not(.is-near) .mf-oa-th *{animation-play-state:paused!important}
+html.mf-near-on .mf-oa.is-rewind .mf-oa-th *{animation:none!important}
+</style>
 </head>
 <body>
 <div id="dc-root"><div class="sc-host" data-sc-name="bundle_cap"><header data-screen-label="헤더" style="position: fixed; top: 0px; left: 0px; right: 0px; z-index: 60; display: flex; align-items: center; justify-content: space-between; padding: 18px clamp(20px, 5vw, 56px); background: rgba(20, 31, 62, 0); backdrop-filter: none; border-bottom: 1px solid rgba(237, 227, 208, 0); transition: background 0.5s, border-bottom 0.5s;">
@@ -4530,6 +4535,39 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   });
   seat(); pick(); setTimeout(function () { seat(); pick(); }, 1200); setTimeout(function () { seat(); pick(); }, 2600);
   window.mfOaAwake = { seat: seat, pick: pick, set: set, cur: function () { return cur; }, pics: pics };
+})();
+</script>
+<script id="mf-th-near-js">
+/* 오아시스 주제 모양 움직임을 그 오아시스가 화면에 올라올 때(가운데가 화면 높이 90% 위로 올 때) 처음부터 시작 */
+(function () {
+  var road = document.getElementById('road'); if (!road) return;
+  var oas = Array.prototype.slice.call(road.querySelectorAll('.mf-oa')).filter(function (o) { return o.querySelector('.mf-oa-th'); });
+  if (!oas.length) return;
+  var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var prev = oas.map(function () { return null; }), raf = 0;
+  document.documentElement.classList.add('mf-near-on');
+  function rewind(o) { o.classList.add('is-rewind'); void o.offsetWidth; o.classList.remove('is-rewind'); }
+  function check() {
+    raf = 0;
+    var vh = window.innerHeight || 1, still = !!(rm && rm.matches);
+    oas.forEach(function (o, i) {
+      if (still) { o.classList.add('is-near'); return; }   /* 동작 줄이기: 사이트 전체 규칙을 그대로 따름 */
+      var r = o.getBoundingClientRect(); if (!r.height) return;
+      var c = (r.top + r.bottom) / 2, p = prev[i]; prev[i] = c;
+      if (!o.classList.contains('is-near')) {
+        var zone = c <= vh * 0.9 && c >= vh * 0.05;
+        var leap = p !== null && ((p > vh * 0.9 && c < vh * 0.05) || (p < vh * 0.05 && c > vh * 0.9));   /* 아주 빨리 넘겨 한 번에 건너뛴 때 */
+        if ((zone || leap) && r.bottom > 0 && r.top < vh) o.classList.add('is-near');
+      } else if (r.bottom < 0 || r.top > vh) {
+        o.classList.remove('is-near'); rewind(o);
+      }
+    });
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(check); }
+  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('resize', kick);
+  if (rm) { if (rm.addEventListener) rm.addEventListener('change', kick); else if (rm.addListener) rm.addListener(kick); }
+  check();
 })();
 </script>
 <script id="mf-oa-cue-js">
