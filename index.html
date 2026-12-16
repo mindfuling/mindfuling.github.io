@@ -5606,6 +5606,7 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   const INK = '#2B4B56', INK2 = '#42656F', DARK = '#1B3540', DARK2 = '#27444F', TER = '#B5573C', GOLD = '#E4C888', GOLD2 = '#C9A66A', BAM3 = '#8A6A3A', NAVY = '#2B3B5E';
   const E = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
   const f1 = n => n.toFixed(2);
+  const LINK = 'https://linktr.ee/giyul';
 
   // two-bone leg: hip H, foot F, lengths L1/L2, knee to the front (+1) or back (-1)
   function ik(H, F, L1, L2, dir) {
@@ -5668,7 +5669,7 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   function build(sc) {
     const parts = window.mfTeaParts, thin = (u, px) => Math.max(u, px / sc).toFixed(2);
     const svg = E('svg', { viewBox: `0 ${TOP} ${W_UNITS} ${H_UNITS}`, 'aria-hidden': 'true', focusable: 'false' });
-    svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible;will-change:transform';
+    svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible';
     const o = {};
     o.svg = svg;
     E('ellipse', { cx: 104, cy: 150.6, rx: 64, ry: 3.6, fill: '#8A5A34', 'fill-opacity': 0.2 }, svg);
@@ -5753,7 +5754,8 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     // sized against the oasis it stands beside, at every window width: the camel a little under the oasis in height, the muleteer a little over half
     const oa = camelEl.parentElement.querySelector('.mf-oa');
     const oasisH = oa && oa.offsetHeight ? oa.offsetHeight * 0.75 : cr.height * 1.12;   // the drawing fills three quarters of the oasis box
-    const sc = (mobile ? cfg.mscale : cfg.scale) || (cfg.ratio || 0.9) * oasisH / 155;  // the camel stands 155 units tall
+    // on phones a little smaller again, so the caravan does not crowd the narrow screen
+    const sc = (mobile ? cfg.mscale : cfg.scale) || (cfg.ratio || 0.9) * oasisH / 155 * (mobile ? cfg.mfactor || 0.8 : 1);  // the camel stands 155 units tall
     const baseY = cr.bottom - rr.top - cr.height * 5 / 165 + (cfg.dy || 0);  // ground line inside #road, at the still camel's feet
     const x0 = cr.left - rr.left + cr.width / 2 - 102.5 * sc;               // camel stands where the still one stood
     const Wpx = W_UNITS * sc, Hpx = H_UNITS * sc;
@@ -5763,9 +5765,10 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
 
   function render(x) {
     const s = st; if (!s) return; s.x = x;
-    s.o.svg.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+    s.a.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
     let op = 1; if (s.L.fade) { op = Math.max(0, Math.min(1, (s.L.xOut - x) / s.L.fade)); op = op * op * (3 - 2 * op); }
-    s.o.svg.style.opacity = op.toFixed(3);
+    s.a.style.opacity = op.toFixed(3);
+    s.a.style.pointerEvents = op > 0.4 ? 'auto' : 'none';
     pose(s.o, (x - s.L.x0) / s.L.sc + 4000 * CAM.S, s.Sm);
   }
 
@@ -5777,9 +5780,14 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     const strip = document.createElement('div'); strip.className = 'mf-walk';
     strip.style.cssText = `position:absolute;left:0;top:${L.top.toFixed(1)}px;width:100%;height:${(L.Hpx + 8).toFixed(1)}px;overflow:hidden;pointer-events:none;z-index:2`;
     o.svg.setAttribute('width', L.Wpx); o.svg.setAttribute('height', L.Hpx);
-    strip.appendChild(o.svg); L.road.appendChild(strip);
+    // the caravan is a link to the tea house's page
+    const a = document.createElement('a');
+    a.className = 'mf-walk-link'; a.href = cfg.href || LINK; a.target = '_blank'; a.rel = 'noopener';
+    a.setAttribute('aria-label', '마음찻집 링크트리 열기'); a.title = '마음찻집';
+    a.style.cssText = `position:absolute;left:0;top:0;display:block;width:${L.Wpx.toFixed(1)}px;height:${L.Hpx.toFixed(1)}px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;will-change:transform`;
+    a.appendChild(o.svg); strip.appendChild(a); L.road.appendChild(strip);
     const speed = CAM.S * L.sc / CAM.T;                                   // px per second, feet never slide
-    st = { o, L, strip, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
+    st = { o, a, L, strip, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
     render(L.x0);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if ((reduce && !cfg.always) || cfg.manual) return st;
