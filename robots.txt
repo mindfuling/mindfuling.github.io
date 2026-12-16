@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://mindfuling.co.kr/sitemap.xml
+
+#DaumWebMasterTool:416c94918ce07edfb318a5eb7a0c78c0f73e417689bb58153fdc6d2d87e44454:q1NETlRFWibVKaVco+1Bow==
