@@ -5771,27 +5771,15 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
 
   function init(cfg) {
     cfg = cfg || {};
-    if (st) { cancelAnimationFrame(st.raf); if (st.io) st.io.disconnect(); st.strip.remove(); if (st.trail) st.trail.remove(); st = null; }
+    if (st) { cancelAnimationFrame(st.raf); if (st.io) st.io.disconnect(); st.strip.remove(); st = null; }
     const L = layout(cfg); if (!L) return null;
     const o = build(L.sc);
     const strip = document.createElement('div'); strip.className = 'mf-walk';
     strip.style.cssText = `position:absolute;left:0;top:${L.top.toFixed(1)}px;width:100%;height:${(L.Hpx + 8).toFixed(1)}px;overflow:hidden;pointer-events:none;z-index:2`;
     o.svg.setAttribute('width', L.Wpx); o.svg.setAttribute('height', L.Hpx);
     strip.appendChild(o.svg); L.road.appendChild(strip);
-    // faint dotted track across the sand, under the road
-    let trail = null;
-    if (cfg.trail !== false) {
-      const carpet = document.getElementById('mf-new-road2') || L.road.querySelector('.mf-road-svg');
-      const w = L.road.clientWidth, y = L.baseY + 3 * L.sc;
-      trail = E('svg', { viewBox: `0 0 ${w} 40`, 'aria-hidden': 'true' });
-      trail.setAttribute('class', 'mf-walk-trail');
-      trail.style.cssText = `position:absolute;left:0;top:${(y - 20).toFixed(1)}px;width:${w}px;height:40px;pointer-events:none;overflow:visible`;
-      let d = ''; for (let xx = 0; xx <= w; xx += 8) d += (xx ? 'L' : 'M') + xx + ',' + (20 + 2.2 * Math.sin(xx / 150 + 1)).toFixed(1);
-      trail.innerHTML = `<defs><linearGradient id="mfWkTr" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${w}" y2="0"><stop offset="0" stop-color="#C65D2E" stop-opacity="0"/><stop offset="0.1" stop-color="#C65D2E" stop-opacity="0.6"/><stop offset="${L.vw >= 980 ? 0.8 : 0.9}" stop-color="#C65D2E" stop-opacity="0.6"/><stop offset="${L.vw >= 980 ? 0.9 : 1}" stop-color="#C65D2E" stop-opacity="0"/></linearGradient></defs><path d="${d}" fill="none" stroke="url(#mfWkTr)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 9"/>`;
-      carpet.before(trail);
-    }
     const speed = CAM.S * L.sc / CAM.T;                                   // px per second, feet never slide
-    st = { o, L, strip, trail, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
+    st = { o, L, strip, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
     render(L.x0);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if ((reduce && !cfg.always) || cfg.manual) return st;
