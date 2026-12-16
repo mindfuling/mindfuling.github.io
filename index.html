@@ -5549,5 +5549,287 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   check(); setTimeout(check, 800); setTimeout(check, 2100);
 })();
 </script>
+<script id="mf-tea-parts-js">
+// Tea leaves and a woven bamboo basket, shared by the walking caravan.
+(function () {
+  const INK = '#2B4B56', INK2 = '#42656F', DARK = '#1B3540';
+  const TER = '#B5573C', GOLD = '#E4C888', GOLD2 = '#C9A66A', BAM = '#D8BF8A', BAM2 = '#A88449', BAM3 = '#8A6A3A';
+  const LEAF1 = '#3E6B57', LEAF2 = '#6C9381', LEAF3 = '#8FAE8B', CREAM = '#FBF5E8', CREAM2 = '#EDE3D0', NAVY = '#2B3B5E', JAR = '#2E5C66', JAR2 = '#4E7C86', JAR3 = '#244D57', TEA = '#6A522F';
+
+  // smooth closed/open path through points; a point [x,y,1] is a sharp corner
+  function sm(pts, closed, t) {
+    t = t == null ? 1 : t; const n = pts.length; let d = 'M' + pts[0][0] + ',' + pts[0][1];
+    const P = i => pts[(i + n) % n];
+    const m = closed ? n : n - 1;
+    for (let i = 0; i < m; i++) {
+      const p0 = closed ? P(i - 1) : pts[Math.max(0, i - 1)], p1 = P(i), p2 = P(i + 1), p3 = closed ? P(i + 2) : pts[Math.min(n - 1, i + 2)];
+      let c1 = [p1[0] + (p2[0] - p0[0]) / 6 * t, p1[1] + (p2[1] - p0[1]) / 6 * t];
+      let c2 = [p2[0] - (p3[0] - p1[0]) / 6 * t, p2[1] - (p3[1] - p1[1]) / 6 * t];
+      if (p1[2]) c1 = [p1[0], p1[1]]; if (p2[2]) c2 = [p2[0], p2[1]];
+      d += 'C' + c1[0].toFixed(1) + ',' + c1[1].toFixed(1) + ' ' + c2[0].toFixed(1) + ',' + c2[1].toFixed(1) + ' ' + p2[0] + ',' + p2[1];
+    }
+    return d + (closed ? 'Z' : '');
+  }
+  const P = (pts, fill, extra) => `<path d="${sm(pts, true)}" fill="${fill}"${extra || ''}/>`;
+  const leaf = (x, y, ang, len, wid, fill) => `<path transform="translate(${x},${y}) rotate(${ang})" d="M0,0 C${(len * 0.3).toFixed(1)},${(-wid).toFixed(1)} ${(len * 0.75).toFixed(1)},${(-wid * 0.8).toFixed(1)} ${len},0 C${(len * 0.75).toFixed(1)},${(wid * 0.8).toFixed(1)} ${(len * 0.3).toFixed(1)},${wid.toFixed(1)} 0,0Z" fill="${fill}"/>`;
+  // heap of tea leaves; (x,y) centre of the base line, w = width, h = height
+  function heap(x, y, w, h, seed) {
+    let s = seed || 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; let o = '';
+    o += `<path d="M${x - w / 2},${y} C${x - w * 0.42},${y - h * 0.75} ${x - w * 0.12},${y - h * 1.02} ${x},${y - h} C${x + w * 0.14},${y - h * 1.02} ${x + w * 0.42},${y - h * 0.72} ${x + w / 2},${y}Z" fill="${LEAF1}"/>`;
+    const n = Math.round(w * 0.55);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, px = x - w / 2 + w * t + (r() - 0.5) * 3, top = y - h * Math.sin(Math.PI * t) * (0.55 + r() * 0.5);
+      const ang = -90 + (t - 0.5) * 110 + (r() - 0.5) * 40;
+      o += leaf(px, top + 2, ang, 5.5 + r() * 3.5, 1.5 + r() * 0.9, [LEAF2, LEAF3, LEAF1, LEAF2][i % 4]);
+    }
+    return o;
+  }
+  // woven bamboo basket: top-left (x,y), top width w, height h, taper
+  function basket(x, y, w, h, tp, id) {
+    tp = tp == null ? 5 : tp; let o = '';
+    const d = `M${x},${y} L${x + w},${y} L${x + w - tp},${y + h - 3} Q${x + w - tp},${y + h} ${x + w - tp - 3},${y + h} L${x + tp + 3},${y + h} Q${x + tp},${y + h} ${x + tp},${y + h - 3}Z`;
+    o += `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${GOLD2}"/>`;
+    let w1 = ''; for (let i = -h; i < w + h; i += 4.2) { w1 += `M${x + i},${y} l${h},${h} M${x + i + h},${y} l${-h},${h} `; }
+    o += `<path d="${w1}" stroke="${BAM3}" stroke-width="0.7" stroke-opacity="0.75" fill="none" clip-path="url(#${id})"/>`;
+    o += `<rect x="${x - 1.2}" y="${y - 1.4}" width="${w + 2.4}" height="3.4" rx="1.7" fill="${BAM2}"/>`;
+    o += `<path d="M${x + 1},${y + h * 0.52} L${x + w - 1 - tp * 0.5},${y + h * 0.52}" stroke="${BAM2}" stroke-width="1.6" clip-path="url(#${id})"/>`;
+    return o;
+  }
+  window.mfTeaParts = { heap, basket, leaf, sm };
+})();
+</script>
+<script id="mf-walk-js">
+// Tea-laden camel led by a muleteer, walking across the road.
+// window.mfWalk.init(cfg) builds it where the still camel stands; mfWalk.render(x) poses it at page x.
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const INK = '#2B4B56', INK2 = '#42656F', DARK = '#1B3540', DARK2 = '#27444F', TER = '#B5573C', GOLD = '#E4C888', GOLD2 = '#C9A66A', BAM3 = '#8A6A3A', NAVY = '#2B3B5E';
+  const E = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const f1 = n => n.toFixed(2);
+
+  // two-bone leg: hip H, foot F, lengths L1/L2, knee to the front (+1) or back (-1)
+  function ik(H, F, L1, L2, dir) {
+    let dx = F[0] - H[0], dy = F[1] - H[1], d = Math.hypot(dx, dy); const max = L1 + L2 - 0.02;
+    if (d > max) { dx *= max / d; dy *= max / d; d = max; F = [H[0] + dx, H[1] + dy]; }
+    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    let px = -dy / d, py = dx / d; if (px * dir < 0) { px = -px; py = -py; }
+    return { K: [H[0] + dx * a / d + px * h, H[1] + dy * a / d + py * h], F };
+  }
+  // foot relative to its hip over one cycle: stance slides back at body speed, swing lifts forward.
+  // the swing leaves and meets the ground at that same speed, so nothing jerks at lift-off or touch-down
+  function foot(ph, S, duty, lift) {
+    ph = ((ph % 1) + 1) % 1; const half = S * duty / 2;
+    if (ph < duty) { const p = ph / duty; return [half - 2 * half * p, 0, 0]; }
+    const p = (ph - duty) / (1 - duty), p2 = p * p, p3 = p2 * p, m = -2 * half * (1 - duty) / duty;
+    const x = (2 * p3 - 3 * p2 + 1) * -half + (p3 - 2 * p2 + p) * m + (-2 * p3 + 3 * p2) * half + (p3 - p2) * m;
+    const sn = Math.sin(Math.PI * Math.pow(p, 0.92));
+    return [x, -lift * sn * sn, p || 1e-6];
+  }
+  const quad = (A, B, w0, w1) => { let dx = B[0] - A[0], dy = B[1] - A[1]; const m = Math.hypot(dx, dy) || 1; const nx = -dy / m, ny = dx / m; return `M${f1(A[0] + nx * w0 / 2)},${f1(A[1] + ny * w0 / 2)}L${f1(B[0] + nx * w1 / 2)},${f1(B[1] + ny * w1 / 2)}L${f1(B[0] - nx * w1 / 2)},${f1(B[1] - ny * w1 / 2)}L${f1(A[0] - nx * w0 / 2)},${f1(A[1] - ny * w0 / 2)}Z`; };
+
+  function makeLeg(parent, fill, spec) {
+    const g = E('g', { fill }, parent);
+    return Object.assign({ hp: E('circle', { r: spec.w0 / 2 }, g), up: E('path', {}, g), lo: E('path', {}, g), kn: E('circle', { r: spec.w1 / 2 }, g), an: E('circle', { r: spec.w2 / 2 }, g), ft: E('path', { d: spec.foot }, g) }, spec);
+  }
+  // pillar legs stay straight while they carry weight: their joint slides a little inside the body instead of the knee giving way
+  function poseLeg(leg, H, ph, S, duty, lift, groundY) {
+    const f = foot(ph, S, duty, lift);
+    const fx = H[0] + (leg.off || 0) + f[0];
+    if (leg.pillar) {
+      const D = leg.L1 + leg.L2 - leg.pillar, half = S * duty / 2 + Math.abs(leg.off || 0);
+      const xx = f[2] ? half : Math.min(half, Math.abs(fx - H[0]));
+      H = [H[0], groundY - Math.sqrt(D * D - xx * xx)];
+    }
+    const r = ik(H, [fx, groundY + f[1]], leg.L1, leg.L2, leg.dir);
+    leg.hp.setAttribute('cx', f1(H[0])); leg.hp.setAttribute('cy', f1(H[1]));
+    leg.up.setAttribute('d', quad(H, r.K, leg.w0, leg.w1));
+    leg.lo.setAttribute('d', quad(r.K, r.F, leg.w1, leg.w2));
+    leg.kn.setAttribute('cx', f1(r.K[0])); leg.kn.setAttribute('cy', f1(r.K[1]));
+    leg.an.setAttribute('cx', f1(r.F[0])); leg.an.setAttribute('cy', f1(r.F[1]));
+    // the pad stays flat on the ground and tips with the shin while it swings
+    const shin = Math.atan2(r.F[0] - r.K[0], r.F[1] - r.K[1]) * 180 / Math.PI;
+    const tilt = f[2] ? -shin * Math.sin(Math.PI * f[2]) * 0.75 : 0;
+    leg.ft.setAttribute('transform', `translate(${f1(r.F[0])},${f1(r.F[1])}) rotate(${f1(tilt)})`);
+  }
+
+  const W_UNITS = 282, TOP = -26, H_UNITS = 180, GROUND = 150, MAN_X = 236;
+  const CAM = { S: 80, T: 1.8, duty: 0.64, lift: 8.5, bob: 0.9, lag: 0.13 }, MAN = { duty: 0.6, lift: 4.6, T: 1.1, bob: 0.7 };
+  const AN_C = 147, AN_M = 148;                                          // ankle lines
+  let st = null;
+
+  // body bob for a leg pair whose own phase is ph: lowest just after a foot lands, highest as the body passes over it
+  const bobAt = (ph, duty, A) => -A * Math.cos(4 * Math.PI * (ph - duty / 2));
+  // leg long enough to reach through the whole stance without lifting the foot
+  function reach(hy, off, groundY, S, duty, A, spare) {
+    let m = 0; for (let i = 0; i <= 64; i++) { const ph = duty * i / 64; m = Math.max(m, Math.hypot(groundY - hy - bobAt(ph, duty, A), S * duty / 2 - S * ph + off)); }
+    return m + spare;
+  }
+
+  function build(sc) {
+    const parts = window.mfTeaParts, thin = (u, px) => Math.max(u, px / sc).toFixed(2);
+    const svg = E('svg', { viewBox: `0 ${TOP} ${W_UNITS} ${H_UNITS}`, 'aria-hidden': 'true', focusable: 'false' });
+    svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible;will-change:transform';
+    const o = {};
+    o.svg = svg;
+    E('ellipse', { cx: 104, cy: 150.6, rx: 64, ry: 3.6, fill: '#8A5A34', 'fill-opacity': 0.2 }, svg);
+    o.shM = E('ellipse', { cx: 250, cy: 150.6, rx: 17, ry: 3.2, fill: '#8A5A34', 'fill-opacity': 0.2 }, svg);
+    const padC = 'M-3.8,-0.4 C-3.6,-2.6 3.8,-3 5.8,-0.6 C6.8,0.8 6.6,3 4.8,3 L-2.6,3 C-4,3 -4.1,1.2 -3.8,-0.4Z';
+    // hind legs keep a bent hock and stretch as they push off; fore legs carry the body like pillars
+    const hind = (hip) => { const L = reach(hip[1], -3, AN_C, CAM.S, CAM.duty, CAM.bob, 0.35); return { hip, dir: -1, off: -3, w0: 12, w1: 6.2, w2: 4.6, foot: padC, L1: L * 0.5, L2: L * 0.5 }; };
+    const fore = (hip) => { const L = AN_C - hip[1] + 1.5 + 0.12; return { hip, dir: 1, off: 0, pillar: 0.12, w0: 10.4, w1: 6, w2: 4.6, foot: padC, L1: L * 0.5 + 0.4, L2: L * 0.5 - 0.4 }; };
+    // ----- camel -----
+    o.cFH = makeLeg(svg, INK2, hind([85, 77]));
+    o.cFF = makeLeg(svg, INK2, fore([127, 79]));
+    o.body = E('g', {}, svg);
+    const nat = E('g', { transform: 'translate(0,-10)' }, o.body);      // the camel in its own drawing coordinates
+    o.tail = E('path', { d: 'M41,66 C35,72 32,84 33,98 C33.5,106 31,113 26,117', stroke: DARK, 'stroke-width': thin(2.4, 1.1), 'stroke-linecap': 'round', fill: 'none' }, nat);
+    E('path', { d: 'M40,64 C42,56 46,51 52,48 C56,40 64,35 70,35 C76,35 82,40 85,46 C87,50 93,50 95,46 C98,39 106,34 112,35 C118,36 124,41 127,47 C130,51 134,54 138,55 C143,58 147,68 148,80 C148,84 148,90 147,94 C146.5,95.5 146,96.5 145,97 C128,95 108,94 94,92.5 C78,90.5 66,87 58,81 C50,77 44,71 40,64 Z', fill: INK }, nat);
+    o.neck = E('g', {}, nat);
+    E('path', { d: 'M138,55 C147,52 156,42 162,31 C166,23 171,14 177,10 C180,6.5 185,5 189.5,6.5 C193.5,8 196,10.5 197.5,13.5 C199,15.5 200,18 199.8,20.5 C199.6,22.5 198.5,24 196.5,24.5 C194.5,25 192.5,24.5 191,23.5 C188.5,22 186,20.8 183.5,21.3 C178,29 169,41 161,52 C155,61 149.5,71 148,80 C142,82 133,75 130,65 C129,60 132,56 138,55 Z', fill: INK }, o.neck);
+    E('path', { d: 'M186,23 L176,13 M180,22 q-3,8 -1,15', stroke: TER, 'stroke-width': thin(1.2, 0.75), fill: 'none', 'stroke-linecap': 'round' }, o.neck);
+    E('circle', { cx: 172, cy: 43, r: 2.3, fill: GOLD }, o.neck);
+    o.cNH = makeLeg(svg, INK, hind([72, 74]));
+    o.cNF = makeLeg(svg, INK, fore([140, 78]));
+    o.load = E('g', {}, svg);
+    o.load.innerHTML = `<path d="M66,34 C82,30 104,30 120,34 L123,72 C106,76 84,76 64,72Z" fill="${TER}"/><path d="M64.5,67.5 C84,71.5 106,71.5 122.6,67.5" stroke="${GOLD}" stroke-width="1.1" fill="none"/>` + parts.heap(93, 27, 42, 15, 12) + parts.basket(72, 26, 42, 34, 5, 'mfWkB');
+    o.rope = E('path', { stroke: BAM3, 'stroke-width': thin(0.9, 0.65), 'stroke-opacity': 0.85, fill: 'none', 'stroke-linecap': 'round' }, svg);
+    // ----- muleteer -----
+    const m = E('g', { transform: `translate(${MAN_X},0)` }, svg); o.man = m;
+    const shoe = 'M-1.8,-1.4 C0.6,-1.6 3,-0.6 4.8,0.4 C6,1 5.8,2 4.6,2 L-1.8,2Z';
+    const manLeg = { w0: 6.6, w1: 4.6, w2: 3.4, foot: shoe, L1: 18.5, L2: 18.3, dir: 1, pillar: 0.2 };
+    o.mArmF = E('path', { stroke: NAVY, 'stroke-width': 3.8, 'stroke-linecap': 'round', fill: 'none' }, m);
+    o.mF = makeLeg(m, DARK2, Object.assign({}, manLeg, { hip: [15.6, 113] }));
+    o.mN = makeLeg(m, DARK, Object.assign({}, manLeg, { hip: [18.6, 113] }));
+    o.mBody = E('g', {}, m);
+    o.mBody.innerHTML = `<path d="${parts.sm([[9.5, 77], [14, 72.5], [20.5, 72.5], [25, 77], [27, 93], [29, 117], [18, 120], [6.5, 117], [8, 96]], true)}" fill="${NAVY}"/>`
+      + `<path d="M7.6,101 C13,104 21,104 27.6,101" stroke="${TER}" stroke-width="1.9" fill="none"/><path d="M12,75 L25,101" stroke="${GOLD2}" stroke-width="1" stroke-opacity="0.9"/>`
+      + `<circle cx="17.5" cy="66" r="5.2" fill="${DARK}"/><path d="M1,64 Q17.5,45 34,64 Q17.5,67.5 1,64Z" fill="${GOLD2}"/><path d="M4.5,63 Q17.5,66 30.5,63" stroke="${BAM3}" stroke-width="0.7" fill="none"/><path d="M17.5,54.5 L17.5,63.8 M11,58 L9,63.4 M24,58 L26,63.4" stroke="${BAM3}" stroke-width="0.5" stroke-opacity="0.8"/>`;
+    o.staff = E('path', { stroke: BAM3, 'stroke-width': thin(1.5, 0.95), 'stroke-linecap': 'round', fill: 'none' }, m);
+    o.mArmN = E('path', { stroke: NAVY, 'stroke-width': 4, 'stroke-linecap': 'round', fill: 'none' }, m);
+    return o;
+  }
+
+  // pose everything for a travelled distance (in drawing units)
+  function pose(o, du, Sm) {
+    const ph = du / CAM.S, phm = du / Sm, TAU = Math.PI * 2, RAD = Math.PI / 180;
+    // the haunches and the shoulders rise and fall a beat apart, so the back rocks very slightly
+    const bH = bobAt(ph, CAM.duty, CAM.bob), bF = bobAt(ph - CAM.lag, CAM.duty, CAM.bob), mid = (bH + bF) / 2;
+    const pitch = Math.atan2(bF - bH, 68), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const bodyPt = (x, y) => [106 + (x - 106) * cp - (y - 78) * sp, 78 + (x - 106) * sp + (y - 78) * cp + mid];
+    const bodyT = `translate(0,${f1(mid)}) rotate(${(pitch / RAD).toFixed(3)} 106 78)`;
+    o.body.setAttribute('transform', bodyT);
+    const nk = 1.4 * Math.sin(2 * TAU * ph + 0.9);
+    o.neck.setAttribute('transform', `rotate(${f1(nk)} 140 68)`);
+    o.tail.setAttribute('transform', `rotate(${f1(4.5 * Math.sin(TAU * ph))} 41 66)`);
+    o.load.setAttribute('transform', `${bodyT} rotate(${f1(0.7 * Math.sin(2 * TAU * ph - 0.6))} 93 62)`);
+    [[o.cNH, 0], [o.cNF, -CAM.lag], [o.cFH, 0.5], [o.cFF, 0.5 - CAM.lag]].forEach(a => poseLeg(a[0], bodyPt(a[0].hip[0], a[0].hip[1]), ph + a[1], CAM.S, CAM.duty, CAM.lift, AN_C));
+    // muleteer
+    const mb = bobAt(phm, MAN.duty, MAN.bob);
+    o.mBody.setAttribute('transform', `translate(0,${f1(mb)}) rotate(${f1(3.2 + 0.8 * Math.sin(2 * TAU * phm))} 17 114)`);
+    poseLeg(o.mN, [o.mN.hip[0], o.mN.hip[1]], phm, Sm, MAN.duty, MAN.lift, AN_M);
+    poseLeg(o.mF, [o.mF.hip[0], o.mF.hip[1]], phm + 0.5, Sm, MAN.duty, MAN.lift, AN_M);
+    const sw = Math.sin(TAU * phm);
+    // near arm with the walking staff: its tip is planted once a stride and stays put on the ground while it is down
+    const hand = [34 + 2.2 * sw, 92 + mb];
+    o.mArmN.setAttribute('d', `M22.5,${f1(79 + mb)} Q${f1(27 + sw)},${f1(88 + mb)} ${f1(hand[0])},${f1(hand[1])}`);
+    const tf = foot(phm + 0.62, Sm, 0.3, 3), tip = [39.5 + tf[0], 150 + tf[1]];
+    let ux = hand[0] - tip[0], uy = hand[1] - tip[1]; const um = Math.hypot(ux, uy); ux /= um; uy /= um;
+    o.staff.setAttribute('d', `M${f1(tip[0])},${f1(tip[1])} L${f1(hand[0] + ux * 22)},${f1(hand[1] + uy * 22)}`);
+    // far arm trails back, holding the lead rope
+    const hf = [7.5 - 2.4 * sw, 98 + mb];
+    o.mArmF.setAttribute('d', `M13,${f1(79 + mb)} Q${f1(9 - sw)},${f1(89 + mb)} ${f1(hf[0])},${f1(hf[1])}`);
+    // the rope leaves the halter under the chin, which nods with the neck
+    const cn = Math.cos(nk * RAD), sn = Math.sin(nk * RAD), hx = 140 + (184 - 140) * cn - (14 - 58) * sn, hy = 58 + (184 - 140) * sn + (14 - 58) * cn;
+    const c0 = bodyPt(hx, hy), c1 = [MAN_X + hf[0], hf[1]];
+    o.rope.setAttribute('d', `M${f1(c0[0])},${f1(c0[1])} Q${f1((c0[0] + c1[0]) / 2 - 6)},${f1(c1[1] + 5 + 1.2 * Math.sin(2 * TAU * ph))} ${f1(c1[0])},${f1(c1[1])}`);
+  }
+
+  function layout(cfg) {
+    const road = document.getElementById('road'); const camelEl = road.querySelector('.mf-oa-camel');
+    if (!camelEl) return null;
+    camelEl.style.visibility = 'hidden';
+    const rr = road.getBoundingClientRect(), cr = camelEl.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, mobile = vw < 700;
+    // sized against the oasis it stands beside, at every window width: the camel a little under the oasis in height, the muleteer a little over half
+    const oa = camelEl.parentElement.querySelector('.mf-oa');
+    const oasisH = oa && oa.offsetHeight ? oa.offsetHeight * 0.75 : cr.height * 1.12;   // the drawing fills three quarters of the oasis box
+    const sc = (mobile ? cfg.mscale : cfg.scale) || (cfg.ratio || 0.9) * oasisH / 155;  // the camel stands 155 units tall
+    const baseY = cr.bottom - rr.top - cr.height * 5 / 165 + (cfg.dy || 0);  // ground line inside #road, at the still camel's feet
+    const x0 = cr.left - rr.left + cr.width / 2 - 102.5 * sc;               // camel stands where the still one stood
+    const Wpx = W_UNITS * sc, Hpx = H_UNITS * sc;
+    const rail = vw >= 980;
+    return { road, sc, baseY, x0, Wpx, Hpx, vw, mobile, xIn: -Wpx - 10, xOut: rail ? vw - 112 - Wpx * 0.97 : vw + 12, fade: rail ? 210 : 0, top: baseY - (GROUND - TOP) * sc };
+  }
+
+  function render(x) {
+    const s = st; if (!s) return; s.x = x;
+    s.o.svg.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+    let op = 1; if (s.L.fade) { op = Math.max(0, Math.min(1, (s.L.xOut - x) / s.L.fade)); op = op * op * (3 - 2 * op); }
+    s.o.svg.style.opacity = op.toFixed(3);
+    pose(s.o, (x - s.L.x0) / s.L.sc + 4000 * CAM.S, s.Sm);
+  }
+
+  function init(cfg) {
+    cfg = cfg || {};
+    if (st) { cancelAnimationFrame(st.raf); if (st.io) st.io.disconnect(); st.strip.remove(); if (st.trail) st.trail.remove(); st = null; }
+    const L = layout(cfg); if (!L) return null;
+    const o = build(L.sc);
+    const strip = document.createElement('div'); strip.className = 'mf-walk';
+    strip.style.cssText = `position:absolute;left:0;top:${L.top.toFixed(1)}px;width:100%;height:${(L.Hpx + 8).toFixed(1)}px;overflow:hidden;pointer-events:none;z-index:2`;
+    o.svg.setAttribute('width', L.Wpx); o.svg.setAttribute('height', L.Hpx);
+    strip.appendChild(o.svg); L.road.appendChild(strip);
+    // faint dotted track across the sand, under the road
+    let trail = null;
+    if (cfg.trail !== false) {
+      const carpet = document.getElementById('mf-new-road2') || L.road.querySelector('.mf-road-svg');
+      const w = L.road.clientWidth, y = L.baseY + 3 * L.sc;
+      trail = E('svg', { viewBox: `0 0 ${w} 40`, 'aria-hidden': 'true' });
+      trail.setAttribute('class', 'mf-walk-trail');
+      trail.style.cssText = `position:absolute;left:0;top:${(y - 20).toFixed(1)}px;width:${w}px;height:40px;pointer-events:none;overflow:visible`;
+      let d = ''; for (let xx = 0; xx <= w; xx += 8) d += (xx ? 'L' : 'M') + xx + ',' + (20 + 2.2 * Math.sin(xx / 150 + 1)).toFixed(1);
+      trail.innerHTML = `<defs><linearGradient id="mfWkTr" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${w}" y2="0"><stop offset="0" stop-color="#C65D2E" stop-opacity="0"/><stop offset="0.1" stop-color="#C65D2E" stop-opacity="0.6"/><stop offset="${L.vw >= 980 ? 0.8 : 0.9}" stop-color="#C65D2E" stop-opacity="0.6"/><stop offset="${L.vw >= 980 ? 0.9 : 1}" stop-color="#C65D2E" stop-opacity="0"/></linearGradient></defs><path d="${d}" fill="none" stroke="url(#mfWkTr)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 9"/>`;
+      carpet.before(trail);
+    }
+    const speed = CAM.S * L.sc / CAM.T;                                   // px per second, feet never slide
+    st = { o, L, strip, trail, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
+    render(L.x0);
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if ((reduce && !cfg.always) || cfg.manual) return st;
+    const tick = t => {
+      if (!st.on || st.hold) { st.raf = 0; st.last = 0; return; }
+      st.raf = requestAnimationFrame(tick);
+      const dt = st.last ? Math.min(0.05, (t - st.last) / 1000) : 0; st.last = t;
+      if (st.wait > 0) { st.wait -= dt; return; }
+      let x = st.x + st.speed * dt;
+      if (x > st.L.xOut) { x = st.L.xIn; st.wait = 2.5; }                 // gone past: rest, then come in from the left edge
+      render(x);
+    };
+    st.go = () => { if (!st.raf && st.on && !st.hold) st.raf = requestAnimationFrame(tick); };
+    if ('IntersectionObserver' in window) {
+      st.io = new IntersectionObserver(en => { en.forEach(e => { if (e.isIntersecting) { st.on = true; st.go(); } else { st.on = false; st.wait = 0; render(st.L.x0); } }); }, { rootMargin: '0px 0px -8% 0px' });
+      st.io.observe(strip);
+    } else { st.on = true; st.go(); }
+    return st;
+  }
+  window.mfWalk = { init, render, hold: v => { if (st) { st.hold = !!v; if (st.go) st.go(); } }, info: () => st && { x0: st.L.x0, baseY: st.L.baseY, speed: st.speed, xOut: st.L.xOut, xIn: st.L.xIn, sc: st.L.sc, top: st.L.top, Hpx: st.L.Hpx } };
+})();
+</script>
+<script id="mf-walk-init-js">
+// Builds the walking caravan where the still camel stands, and again when the road's size changes.
+(function () {
+  var key = '', timer = 0;
+  function draw() {
+    var road = document.getElementById('road'); if (!road || !window.mfWalk) return;
+    var k = document.documentElement.clientWidth + 'x' + Math.round(road.getBoundingClientRect().height);
+    if (k === key) return; key = k;
+    window.mfWalk.init({});
+  }
+  function soon() { clearTimeout(timer); timer = setTimeout(draw, 300); }
+  if (document.readyState === 'complete') setTimeout(draw, 500); else window.addEventListener('load', function () { setTimeout(draw, 500); });
+  window.addEventListener('resize', soon);
+  var road = document.getElementById('road');
+  if (road && window.ResizeObserver) new ResizeObserver(soon).observe(road);
+})();
+</script>
 </body>
 </html>
