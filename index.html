@@ -6105,6 +6105,36 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     leg.ft.setAttribute('transform', `translate(${f1(r.F[0])},${f1(r.F[1])}) rotate(${f1(tilt)})`);
   }
 
+  // hind legs in three parts, as a camel's really are: the thigh runs forward from the hip to a knee that shows under the belly,
+  // the shin runs back down to the heel (hock), and the long cannon drops to the pad
+  const HL = { th: 33, sh: 31, cn: 30 };
+  const ease = t => t * t * (3 - 2 * t);
+  // lean of the cannon from upright (radians, + = heel behind the pad) over one stride:
+  // near upright while it carries weight, the heel rising as the leg pushes off, folding forward while it swings, then reaching for the ground
+  function cannonLean(ph, duty) {
+    ph = ((ph % 1) + 1) % 1;
+    if (ph < duty) { const s = ph / duty; return 0.12 - 0.42 * ease(Math.max(0, (s - 0.5) / 0.5)); }
+    const p = (ph - duty) / (1 - duty);
+    return p < 0.45 ? -0.30 + 0.85 * ease(p / 0.45) : 0.55 - 0.43 * ease((p - 0.45) / 0.55);
+  }
+  function makeHind(parent, fill, hip, pad) {
+    const g = E('g', { fill }, parent);
+    return { hind: true, hip, off: -3, hp: E('circle', { r: 7.5 }, g), th: E('path', {}, g), st: E('circle', { r: 4.25 }, g), sh: E('path', {}, g), hk: E('circle', { r: 2.7 }, g), cn: E('path', {}, g), an: E('circle', { r: 2.3 }, g), ft: E('path', { d: pad }, g) };
+  }
+  function poseHind(leg, H, ph, S, duty, lift, groundY) {
+    const f = foot(ph, S, duty, lift), a = cannonLean(ph, duty);
+    const F = [H[0] + leg.off + f[0], groundY + f[1]];
+    const r = ik(H, [F[0] - HL.cn * Math.sin(a), F[1] - HL.cn * Math.cos(a)], HL.th, HL.sh, 1);   // r.K: the knee, bending forward; r.F: the heel
+    const set = (el, k, v) => el.setAttribute(k, v);
+    set(leg.hp, 'cx', f1(H[0])); set(leg.hp, 'cy', f1(H[1]));
+    set(leg.th, 'd', quad(H, r.K, 15, 8.5)); set(leg.sh, 'd', quad(r.K, r.F, 7.4, 5.4)); set(leg.cn, 'd', quad(r.F, F, 4.8, 4.4));
+    set(leg.st, 'cx', f1(r.K[0])); set(leg.st, 'cy', f1(r.K[1])); set(leg.hk, 'cx', f1(r.F[0])); set(leg.hk, 'cy', f1(r.F[1]));
+    set(leg.an, 'cx', f1(F[0])); set(leg.an, 'cy', f1(F[1]));
+    const shin = Math.atan2(F[0] - r.F[0], F[1] - r.F[1]) * 180 / Math.PI;
+    const tilt = f[2] ? -shin * Math.sin(Math.PI * f[2]) * 0.75 : 0;
+    set(leg.ft, 'transform', `translate(${f1(F[0])},${f1(F[1])}) rotate(${f1(tilt)})`);
+  }
+
   const W_UNITS = 282, TOP = -26, H_UNITS = 180, GROUND = 150, MAN_X = 236;
   const CAM = { S: 80, T: 1.8, duty: 0.64, lift: 8.5, bob: 0.9, lag: 0.13 }, MAN = { duty: 0.6, lift: 4.6, T: 1.1, bob: 0.7 };
   const AN_C = 147, AN_M = 148;                                          // ankle lines
@@ -6128,10 +6158,9 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     o.shM = E('ellipse', { cx: 250, cy: 150.6, rx: 17, ry: 3.2, fill: '#8A5A34', 'fill-opacity': 0.2 }, svg);
     const padC = 'M-3.8,-0.4 C-3.6,-2.6 3.8,-3 5.8,-0.6 C6.8,0.8 6.6,3 4.8,3 L-2.6,3 C-4,3 -4.1,1.2 -3.8,-0.4Z';
     // hind legs keep a bent hock and stretch as they push off; fore legs carry the body like pillars
-    const hind = (hip) => { const L = reach(hip[1], -3, AN_C, CAM.S, CAM.duty, CAM.bob, 0.35); return { hip, dir: -1, off: -3, w0: 12, w1: 6.2, w2: 4.6, foot: padC, L1: L * 0.5, L2: L * 0.5 }; };
     const fore = (hip) => { const L = AN_C - hip[1] + 1.5 + 0.12; return { hip, dir: 1, off: 0, pillar: 0.12, w0: 10.4, w1: 6, w2: 4.6, foot: padC, L1: L * 0.5 + 0.4, L2: L * 0.5 - 0.4 }; };
     // ----- camel -----
-    o.cFH = makeLeg(svg, INK2, hind([85, 77]));
+    o.cFH = makeHind(svg, INK2, [85, 63], padC);
     o.cFF = makeLeg(svg, INK2, fore([127, 79]));
     o.body = E('g', {}, svg);
     const nat = E('g', { transform: 'translate(0,-10)' }, o.body);      // the camel in its own drawing coordinates
@@ -6141,7 +6170,7 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     E('path', { d: 'M138,55 C147,52 156,42 162,31 C166,23 171,14 177,10 C180,6.5 185,5 189.5,6.5 C193.5,8 196,10.5 197.5,13.5 C199,15.5 200,18 199.8,20.5 C199.6,22.5 198.5,24 196.5,24.5 C194.5,25 192.5,24.5 191,23.5 C188.5,22 186,20.8 183.5,21.3 C178,29 169,41 161,52 C155,61 149.5,71 148,80 C142,82 133,75 130,65 C129,60 132,56 138,55 Z', fill: INK }, o.neck);
     E('path', { d: 'M186,23 L176,13 M180,22 q-3,8 -1,15', stroke: TER, 'stroke-width': thin(1.2, 0.75), fill: 'none', 'stroke-linecap': 'round' }, o.neck);
     E('circle', { cx: 172, cy: 43, r: 2.3, fill: GOLD }, o.neck);
-    o.cNH = makeLeg(svg, INK, hind([72, 74]));
+    o.cNH = makeHind(svg, INK, [72, 60], padC);
     o.cNF = makeLeg(svg, INK, fore([140, 78]));
     o.load = E('g', {}, svg);
     o.load.innerHTML = `<path d="M66,34 C82,30 104,30 120,34 L123,72 C106,76 84,76 64,72Z" fill="${TER}"/><path d="M64.5,67.5 C84,71.5 106,71.5 122.6,67.5" stroke="${GOLD}" stroke-width="1.1" fill="none"/>` + parts.heap(93, 27, 42, 15, 12) + parts.basket(72, 26, 42, 34, 5, 'mfWkB');
@@ -6175,7 +6204,7 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     o.neck.setAttribute('transform', `rotate(${f1(nk)} 140 68)`);
     o.tail.setAttribute('transform', `rotate(${f1(4.5 * Math.sin(TAU * ph))} 41 66)`);
     o.load.setAttribute('transform', `${bodyT} rotate(${f1(0.7 * Math.sin(2 * TAU * ph - 0.6))} 93 62)`);
-    [[o.cNH, 0], [o.cNF, -CAM.lag], [o.cFH, 0.5], [o.cFF, 0.5 - CAM.lag]].forEach(a => poseLeg(a[0], bodyPt(a[0].hip[0], a[0].hip[1]), ph + a[1], CAM.S, CAM.duty, CAM.lift, AN_C));
+    [[o.cNH, 0], [o.cNF, -CAM.lag], [o.cFH, 0.5], [o.cFF, 0.5 - CAM.lag]].forEach(a => (a[0].hind ? poseHind : poseLeg)(a[0], bodyPt(a[0].hip[0], a[0].hip[1]), ph + a[1], CAM.S, CAM.duty, CAM.lift, AN_C));
     // muleteer
     const mb = bobAt(phm, MAN.duty, MAN.bob);
     o.mBody.setAttribute('transform', `translate(0,${f1(mb)}) rotate(${f1(3.2 + 0.8 * Math.sin(2 * TAU * phm))} 17 114)`);
