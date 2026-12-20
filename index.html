@@ -1592,7 +1592,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .mf-dusk:not(.is-static) + div{background:linear-gradient(180deg,#0A1130 0,#141F3E 320px)!important}
 </style>
 <style id="mf-fox-css">
-.mf-pg-den{pointer-events:auto;cursor:pointer;outline:none}
+.mf-pg-den{pointer-events:auto;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .mf-pg-hit{fill:transparent;pointer-events:all}
 .mf-pg-den:focus-visible .mf-pg-hit{stroke:rgba(237,227,208,.55);stroke-width:1.2;stroke-dasharray:3 4}
 .mf-pg-tail,.mf-pg-tail-s{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
@@ -1616,7 +1616,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 @keyframes mfFoxEar{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-9deg)}95%{transform:rotate(4deg)}}
 @keyframes mfFoxBlink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}
 @media (max-width:760px){.mf-fox{transform:translate(-5px,0) scale(-1.3,1.3)}}
-.mf-fox-note{position:fixed;z-index:9000;left:0;top:0;width:min(178px,calc(100vw - 40px));box-sizing:border-box;visibility:hidden;transform-origin:0 0;
+.mf-fox-note{position:fixed;z-index:9000;left:0;top:0;width:min(178px,calc(100vw - 40px));box-sizing:border-box;visibility:hidden;transform-origin:0 0;-webkit-tap-highlight-color:transparent;
  font-family:'Gowun Batang','Noto Serif KR',serif;text-align:center;color:#3A2A1C;filter:drop-shadow(0 12px 16px rgba(3,6,20,.45))}
 .mf-fox-note.mf-vis{visibility:visible}
 .mf-fox-note.mf-fly{transition:transform .8s cubic-bezier(.25,1,.4,1)}
@@ -1649,11 +1649,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .mf-fn-sheet::before{content:"";position:absolute;left:5px;right:5px;top:0;height:14px;background:linear-gradient(180deg,rgba(110,74,32,.32),transparent);z-index:1;pointer-events:none}
 .mf-fox-note p{margin:0 0 11px;font-size:15.5px;line-height:1.5;letter-spacing:-.01em;word-break:keep-all;white-space:nowrap}
 .mf-fox-note .mf-fn-row{display:flex;gap:7px;justify-content:center}
-.mf-fox-note button{font:inherit;font-size:13.5px;line-height:1.3;padding:7px 17px;min-width:60px;border-radius:999px;cursor:pointer;border:1px solid #4A3220;transition:background .2s,color .2s}
+.mf-fox-note button{font:inherit;font-size:13.5px;line-height:1.3;padding:7px 17px;min-width:60px;border-radius:999px;cursor:pointer;border:1px solid #4A3220;transition:background .2s,color .2s;touch-action:manipulation}
 .mf-fox-note .mf-fn-go{background:#4A3220;color:#F3E4C0}
-.mf-fox-note .mf-fn-go:hover{background:#35230F}
+.mf-fox-note .mf-fn-go:hover,.mf-fox-note .mf-fn-go:active{background:#35230F}
 .mf-fox-note .mf-fn-stay{background:transparent;color:#4A3220}
-.mf-fox-note .mf-fn-stay:hover{background:rgba(74,50,32,.1)}
+.mf-fox-note .mf-fn-stay:hover,.mf-fox-note .mf-fn-stay:active{background:rgba(74,50,32,.12)}
 @media (prefers-reduced-motion: reduce){.mf-pg-tail,.mf-pg-tail-s,.mf-fox-in,.mf-pg-den.mf-out .mf-fox-in,.mf-pg-den.mf-in .mf-pg-tail,.mf-pg-den.mf-in .mf-pg-tail-s,.mf-fox-note.mf-fly,.mf-fn-sheet,.mf-fox-note.mf-roll .mf-fn-sheet,.mf-fn-curl.mf-b,.mf-fn-in,.mf-fox-note.mf-open .mf-fn-in,.mf-fn-rib *,.mf-fox-note.mf-untie .mf-fn-rib *{transition:none;animation:none}.mf-fox-note.mf-open .mf-fn-w{animation:none}
 .mf-pg-den.mf-out .mf-fox-head,.mf-pg-den.mf-out .mf-fox-ear1,.mf-pg-den.mf-out .mf-fox-ear2,.mf-pg-den.mf-out .mf-fox-eye{animation:none}.mf-pg-den.mf-out .mf-fox-in{animation:none;transform:translateY(28px)}}
 </style></head>
@@ -6445,8 +6445,15 @@ function hide(back){if(st!==2)return;if(rm()){reset();if(back)d.focus({preventSc
  later(function(){n.classList.remove('mf-vis','mf-fly','mf-roll');d.classList.remove('mf-give')},1490);
  later(function(){d.classList.add('mf-bye')},1640);
  later(function(){d.classList.remove('mf-out','mf-bye','mf-in');d.setAttribute('aria-expanded','false');st=0;if(back)d.focus({preventScroll:true})},2190);}
-d.addEventListener('click',function(e){e.preventDefault();st===0?show():hide();});
-d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();st===0?show():hide();}});
+var pd=null,pt=0; /* 길게 눌러도 손을 떼면 열림 */
+function act(){st===0?show():hide();}
+d.addEventListener('pointerdown',function(e){pd=(e.pointerType==='mouse'&&e.button!==0)?null:{id:e.pointerId,x:e.clientX,y:e.clientY,m:e.pointerType==='mouse'};});
+d.addEventListener('pointerup',function(e){var q=pd,t;pd=null;if(!q||q.id!==e.pointerId||Math.abs(e.clientX-q.x)>12||Math.abs(e.clientY-q.y)>12)return;
+ t=document.elementFromPoint(e.clientX,e.clientY);if(!t||!d.contains(t))return;pt=performance.now();act();});
+d.addEventListener('pointercancel',function(){pd=null});
+d.addEventListener('contextmenu',function(e){if(pd&&!pd.m)e.preventDefault()});
+d.addEventListener('click',function(e){e.preventDefault();if(performance.now()-pt<800)return;act();});
+d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();act();}});
 n.querySelector('.mf-fn-go').addEventListener('click',function(){this.blur();reset();
  window.scrollTo({top:0,left:0,behavior:rm()?'auto':'smooth'});
  if(location.hash&&history.replaceState)history.replaceState(null,'',location.pathname+location.search);});
