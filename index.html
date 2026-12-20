@@ -5866,6 +5866,190 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   window.mfTeaParts = { heap, basket, leaf, sm };
 })();
 </script>
+<script id="mf-fox-lead-js">
+// A small fennec fox hides in the sand near the tea caravan with only its ears up.
+// Hover it (or tap it) and it pops out, catches up and trots ahead of the caravan to lead it.
+// It is the same fox as the one in the oasis rooms and at the den: same head, ears, brush and colours, here on all fours.
+// walk.js calls mfFox.attach(st) after building the caravan, mfFox.step(dt, st) every frame and mfFox.reset() when the road leaves the screen.
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const FR = '#CF8D60', FD = '#B5724A', CR = '#FBF3E4', EAR = '#F1D5B6', EYE = '#1B2748', SAND = '#C9A06E';
+  const E = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const f1 = n => n.toFixed(2), TAU = Math.PI * 2;
+  const VB = [-62, -82, 112, 86];               // fox drawing box; the ground is y 0, the fox faces right, x 0 is the middle of its body
+  const SIZE = 0.6;                             // fox units against caravan units: ears and all, under half the muleteer's height
+  const LEAD = 328;                             // where it trots, in caravan units from the caravan's left edge (just ahead of the muleteer)
+  const HIDE_X = 450, SINK = 50;                // hiding spot (same units, from where the caravan starts) and how deep it sits: only the ears show
+  const FOX = { S: 32, duty: 0.52, lift: 4.6, bob: 0.7 }, AN = -1.7, HIP = -16.6;
+  const TAIL_AT = [-20, -25], NECK = [15, -33];
+  const mkFoot = (ph, S, duty, lift) => {
+    ph = ((ph % 1) + 1) % 1; const half = S * duty / 2;
+    if (ph < duty) return [half - 2 * half * ph / duty, 0, 0];
+    const p = (ph - duty) / (1 - duty), p2 = p * p, p3 = p2 * p, m = -2 * half * (1 - duty) / duty;
+    const x = (2 * p3 - 3 * p2 + 1) * -half + (p3 - 2 * p2 + p) * m + (-2 * p3 + 3 * p2) * half + (p3 - p2) * m;
+    const sn = Math.sin(Math.PI * Math.pow(p, 0.92)); return [x, -lift * sn * sn, p || 1e-6];
+  };
+  function ik(H, F, L1, L2, dir) {
+    let dx = F[0] - H[0], dy = F[1] - H[1], d = Math.hypot(dx, dy); const max = L1 + L2 - 0.02;
+    if (d > max) { dx *= max / d; dy *= max / d; d = max; F = [H[0] + dx, H[1] + dy]; }
+    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    let px = -dy / d, py = dx / d; if (px * dir < 0) { px = -px; py = -py; }
+    return { K: [H[0] + dx * a / d + px * h, H[1] + dy * a / d + py * h], F };
+  }
+  const quad = (A, B, w0, w1) => { const dx = B[0] - A[0], dy = B[1] - A[1], m = Math.hypot(dx, dy) || 1, nx = -dy / m, ny = dx / m; return `M${f1(A[0] + nx * w0 / 2)},${f1(A[1] + ny * w0 / 2)}L${f1(B[0] + nx * w1 / 2)},${f1(B[1] + ny * w1 / 2)}L${f1(B[0] - nx * w1 / 2)},${f1(B[1] - ny * w1 / 2)}L${f1(A[0] - nx * w0 / 2)},${f1(A[1] - ny * w0 / 2)}Z`; };
+  function leg(parent, fill, hipX, dir, w0) {
+    const g = E('g', { fill }, parent);
+    return { hx: hipX, dir, w0, up: E('path', {}, g), lo: E('path', {}, g), kn: E('circle', { r: 2.1 }, g),
+      ft: E('path', { d: 'M-2.4,-1.5 C0,-2.3 3.8,-1.4 5.2,0.5 C5.8,1.6 5,2.4 3.8,2.4 L-2.4,2.4 C-3.3,1.6 -3.3,-0.4 -2.4,-1.5Z', fill: FD }, g) };
+  }
+  // short legs that stay straight while they carry the fox and only fold as they swing forward
+  function poseLeg(l, by, ph, S, still) {
+    const H = [l.hx, HIP + by];
+    const f = still ? [0, 0, 0] : mkFoot(ph, S, FOX.duty, FOX.lift);
+    const Fp = [H[0] + f[0], AN + f[1]], d = Math.hypot(Fp[0] - H[0], Fp[1] - H[1]);
+    const Lmax = Math.hypot(AN - HIP + FOX.bob, S * FOX.duty / 2) + 0.1;
+    const L = f[2] ? Math.max(Lmax, d + 0.05) : d * 1.004;
+    const r = ik(H, Fp, L / 2, L / 2, l.dir);
+    l.up.setAttribute('d', quad(H, r.K, l.w0, 4.2)); l.lo.setAttribute('d', quad(r.K, r.F, 4.2, 3.3));
+    l.kn.setAttribute('cx', f1(r.K[0])); l.kn.setAttribute('cy', f1(r.K[1]));
+    l.ft.setAttribute('transform', `translate(${f1(r.F[0])},${f1(r.F[1])})`);
+  }
+
+  function build() {
+    const svg = E('svg', { viewBox: VB.join(' '), 'aria-hidden': 'true', focusable: 'false' });
+    svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible;pointer-events:none';
+    const id = 'mfFoxClip';
+    E('rect', { x: -120, y: -160, width: 240, height: 160.5 }, E('clipPath', { id }, E('defs', {}, svg)));
+    const o = { svg };
+    o.mound = E('path', { d: 'M0,0.5 C8,-3.4 16,-5.4 24,-5.4 C32,-5.4 40,-3.4 48,0.5 Z', fill: SAND, 'fill-opacity': 0.55 }, svg);
+    o.shadow = E('ellipse', { cx: 1, cy: 0.6, rx: 27, ry: 2.8, fill: '#8A5A34', 'fill-opacity': 0.2 }, svg);
+    const clip = E('g', { 'clip-path': `url(#${id})` }, svg);
+    o.all = E('g', {}, clip);
+    o.lFH = leg(o.all, FD, -16.5, -1, 7);
+    o.lFF = leg(o.all, FD, 10.5, 1, 6);
+    o.body = E('g', {}, o.all);
+    // the brush, as the room fox carries it: curled up behind, a cream tip with a ragged edge
+    o.tail = E('g', {}, o.body);
+    o.tail.innerHTML = `<g transform="translate(-13.6,-17) scale(0.8)"><path d="M-8,-4 C-22,1 -42,-2 -46.5,-19 C-50,-33 -43,-48 -31.5,-54 C-35.4,-45.6 -33.4,-36.4 -28,-29 C-23,-22 -16,-17 -8,-16 Z" fill="${FR}"/><path d="M-47.4,-25 C-48.6,-37 -42,-49 -31.5,-54 C-34.8,-46.4 -34,-38.6 -30.2,-31.8 C-33.4,-34.4 -36,-31.4 -38.8,-32.6 C-41.4,-33.6 -43.6,-27.6 -47.4,-25 Z" fill="${CR}"/></g>`;
+    o.body.insertAdjacentHTML('beforeend',
+      `<path d="M-24,-23.5 C-24,-31 -16,-34.4 -5,-33.8 C5,-33.2 13,-34 18.5,-31.4 C24,-28.4 24.4,-19.6 19.4,-15.6 C13.6,-11.8 -6,-11.2 -14.6,-12.4 C-20.6,-13.4 -24,-17.6 -24,-23.5Z" fill="${FR}"/>`
+      + `<path d="M18.6,-30.8 C24,-27.6 24.2,-19.6 19.4,-15.6 C15.6,-13.2 8.6,-12.2 1.4,-11.9 C8.8,-14.6 13.8,-19.4 15.2,-26.4 C16,-28.4 17,-29.8 18.6,-30.8Z" fill="${CR}"/>`);
+    // the room fox's head, in its own drawing coordinates
+    o.head = E('g', {}, o.body);
+    const hd = E('g', { transform: 'translate(25,-41) rotate(4) scale(0.8)' }, o.head);
+    hd.innerHTML = `<path d="M0.5,-9 C1,-20 5,-30 11,-37 C13.4,-28 12.6,-18 9.6,-8 Z" fill="${FD}"/>`
+      + `<path d="M-10.5,1 C-11.5,-6 -6,-11.6 1,-11.6 C6,-11.6 9.6,-9 12,-5.6 C15,-3 18.6,0 20.6,2.5 C21.4,3.8 20.7,5.5 19,5.7 C14,6.7 9,9.6 4,10.5 C-1,11.5 -5.5,10.7 -8,8.7 C-11,9.8 -13.8,9.2 -15.4,7.4 C-12.8,6.6 -11,4.4 -10.5,1 Z" fill="${FR}"/>`
+      + `<path d="M20.6,2.9 C15,3.6 10.4,4 6.6,5.4 C2.4,7 -3,6.6 -7.6,4.6 C-9.6,6.2 -12.6,7.6 -15.4,7.4 C-13.8,9.2 -11,9.8 -8,8.7 C-5.5,10.7 -1,11.5 4,10.5 C9,9.6 14,6.7 19,5.7 C20.7,5.5 21.4,3.9 20.6,2.9 Z" fill="${CR}"/>`
+      + `<ellipse cx="19.9" cy="3.9" rx="1.65" ry="1.45" fill="${EYE}"/>`;
+    o.eye = E('ellipse', { cx: 9, cy: -0.4, rx: 1.4, ry: 1.4, fill: EYE }, hd);
+    o.ear = E('g', {}, hd);
+    o.ear.innerHTML = `<path d="M-10,-3.5 C-13.6,-16 -12.6,-29 -7.4,-39 C-1,-32 3.4,-21.6 3.8,-10.4 C-0.6,-11.6 -6.4,-9.6 -10,-3.5 Z" fill="${FR}"/><path d="M-8.2,-8.4 C-10.4,-17.6 -9.8,-26.6 -7,-33.4 C-2.8,-27.4 0.6,-19.4 1.2,-11.8 C-2.4,-11.8 -5.8,-10.6 -8.2,-8.4 Z" fill="${EAR}"/>`;
+    o.lNH = leg(o.all, FR, -13.5, -1, 7);
+    o.lNF = leg(o.all, FR, 13.5, 1, 6);
+    // the sand it hides in sits in front of it
+    o.front = E('path', { d: 'M6,0.7 C13,-2.2 19,-3.4 24,-3.4 C30,-3.4 36,-2.2 43,0.7 Z', fill: SAND, 'fill-opacity': 0.75 }, svg);
+    return o;
+  }
+
+  let F = null;
+  function draw() {
+    const o = F.o, up = Math.max(0, Math.min(1, F.rise)), sink = SINK * (1 - F.rise), by = F.still ? 0 : -FOX.bob * Math.cos(4 * Math.PI * (F.ph - FOX.duty / 2));
+    o.all.setAttribute('transform', `translate(0,${f1(sink)})`);
+    o.shadow.setAttribute('fill-opacity', (0.2 * up).toFixed(3));
+    const hideSand = Math.max(0, 1 - (F.walked || 0) / 40);
+    o.mound.style.opacity = o.front.style.opacity = hideSand.toFixed(3);
+    o.body.setAttribute('transform', `translate(0,${f1(by)})`);
+    // the brush stays tucked down under the sand, flips up as the fox comes out and wags from the root like a happy dog's
+    const t = F.clock || 0, wag = (F.wag == null ? 1 : F.wag) * (9 * Math.sin(TAU * 1.9 * t) + 2.5 * Math.sin(TAU * 3.8 * t + 0.6));
+    o.tail.setAttribute('transform', `rotate(${f1(-105 * (1 - up) + up * (wag + 4))} ${TAIL_AT[0]} ${TAIL_AT[1]})`);
+    const look = F.look || 0;
+    o.head.setAttribute('transform', `rotate(${f1(-9 * look + (F.still ? 0 : 1.1 * Math.sin(2 * TAU * F.ph)))} ${NECK[0]} ${NECK[1]})`);
+    o.ear.setAttribute('transform', `rotate(${f1(-13 * F.flick)} -3 -8)`);
+    o.eye.setAttribute('ry', (1.4 * (1 - 0.85 * F.blink)).toFixed(2));
+    [[o.lNH, 0], [o.lFF, 0.04], [o.lFH, 0.5], [o.lNF, 0.54]].forEach(a => poseLeg(a[0], by, F.ph + a[1], F.S, F.still));
+  }
+  function place() {
+    const L = F.st.L;
+    F.el.style.transform = `translate3d(${f1(F.x + VB[0] * F.fs)}px,0,0)`;
+    let op = 1;
+    if (L.fade) { const edge = L.vw - 112, r = F.x + (VB[0] + VB[2]) * F.fs; op = Math.max(0, Math.min(1, (edge - r) / 120)); op = op * op * (3 - 2 * op); }
+    F.el.style.opacity = op.toFixed(3);
+    return op;
+  }
+  function toHide() {
+    Object.assign(F, { mode: 'hide', rise: 0, walked: 0, x: F.hx, ph: 0, still: true, look: 0, flick: 0, blink: 0, t: 0, S: FOX.S, wag: 1 });
+    F.hit.style.display = 'block'; place(); draw();
+  }
+
+  function attach(st) {
+    if (F) F.el.remove();
+    const L = st.L, fs = L.sc * SIZE, w = VB[2] * fs, h = VB[3] * fs;
+    const el = document.createElement('div'); el.className = 'mf-walk-fox';
+    const topY = L.baseY - L.top + VB[1] * fs;
+    el.style.cssText = `position:absolute;left:0;top:${f1(topY)}px;width:${f1(w)}px;height:${f1(h)}px;pointer-events:none;will-change:transform`;
+    const o = build(); o.svg.setAttribute('width', w); o.svg.setAttribute('height', h); el.appendChild(o.svg);
+    // a generous, invisible touch target around the ears
+    const hit = document.createElement('span');
+    const hw = Math.max(44, 34 * fs), hh = Math.max(40, 34 * fs), hcx = (24 - VB[0]) * fs, hcy = (-12 - VB[1]) * fs;
+    hit.style.cssText = `position:absolute;left:${f1(hcx - hw / 2)}px;top:${f1(hcy - hh / 2)}px;width:${f1(hw)}px;height:${f1(hh)}px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent`;
+    hit.setAttribute('aria-hidden', 'true');
+    el.appendChild(hit);
+    st.strip.insertBefore(el, st.strip.firstChild);   // behind the caravan
+    F = { el, o, hit, st, fs, hx: L.x0 + HIDE_X * L.sc, prevX: st.x, idle: 3 + Math.random() * 3, clock: 0 };
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wake = e => { if (F.mode === 'hide' && !reduce) { F.mode = 'pop'; F.t = 0; F.hit.style.display = 'none'; if (st.go) st.go(); } if (e && e.type === 'click') e.preventDefault(); };
+    hit.addEventListener('pointerenter', wake); hit.addEventListener('click', wake);
+    toHide();
+  }
+
+  function step(dt, st) {
+    if (!F || F.st !== st || !dt) return;
+    const L = st.L, vc = st.speed, target = st.x + LEAD * L.sc;
+    const wrapped = st.x < F.prevX - 40; F.prevX = st.x;
+    F.t += dt; F.clock += dt;
+    if (F.mode === 'hide') {
+      // now and then an ear twitches, so the hidden fox feels alive
+      F.idle -= dt;
+      if (F.idle < 0) { F.ct = 0; F.cue = 1; F.idle = 4 + Math.random() * 4; }
+      if (F.cue) { F.ct += dt; const p = Math.min(1, F.ct / 0.34); F.flick = Math.sin(Math.PI * p); if (p >= 1) { F.cue = 0; F.flick = 0; } }
+      draw(); return;
+    }
+    F.flick = 0;
+    if (F.mode === 'pop') {
+      // springs up out of the sand, ears first
+      const p = Math.min(1, F.t / 0.5); F.rise = 1 - Math.pow(1 - p, 3) * Math.cos(p * 5);
+      F.look = 0.6 * Math.sin(Math.PI * p);
+      if (p >= 1) { F.rise = 1; F.mode = 'go'; F.t = 0; F.v = 0; }
+      draw(); place(); return;
+    }
+    // a blink now and then
+    F.idle -= dt; if (F.idle < 0) { F.bt = 0.18; F.idle = 2.5 + Math.random() * 3; }
+    if (F.bt > 0) { F.bt -= dt; F.blink = Math.sin(Math.PI * Math.max(0, F.bt) / 0.18); } else F.blink = 0;
+    if (F.mode === 'go' && (wrapped || !st.on)) F.mode = 'leave';
+    let v;
+    if (F.mode === 'leave') v = vc * 1.2;
+    else {
+      // runs to its place ahead of the caravan, waits there if the caravan is still behind, then keeps just ahead
+      const d = target - F.x; v = Math.max(0, Math.min(vc * 3.2, vc + d * 2.2));
+      F.v = (F.v || 0) + (v - (F.v || 0)) * Math.min(1, dt * 6); v = F.v;
+      F.look += ((d < -6 * L.sc ? 1 : 0) - F.look) * Math.min(1, dt * 4);
+    }
+    const du = v * dt / F.fs; F.walked += du;
+    F.still = v < vc * 0.15;
+    F.S = FOX.S * Math.max(1, Math.min(1.35, v / vc));
+    F.wag = 1 + 0.5 * F.look;
+    if (!F.still) F.ph += du / F.S;
+    F.x += v * dt;
+    draw();
+    const op = place();
+    if (F.mode === 'leave' && (F.x > L.vw + 40 || op <= 0)) { F.mode = 'gone'; F.t = 0; }
+    if (F.mode === 'gone') { F.el.style.opacity = 0; if (F.t > 2.5) toHide(); }
+  }
+  function reset() { if (F) toHide(); }
+  window.mfFox = { attach, step, reset, wake: () => F && F.hit.click(), info: () => F && { mode: F.mode, x: F.x, fs: F.fs } };
+})();
+
+</script>
 <script id="mf-walk-js">
 // Tea-laden camel led by a muleteer, walking across the road.
 // window.mfWalk.init(cfg) builds it where the still camel stands; mfWalk.render(x) poses it at page x.
@@ -6057,12 +6241,14 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     const speed = CAM.S * L.sc / CAM.T;                                   // px per second, feet never slide
     st = { o, a, L, strip, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
     render(L.x0);
+    if (window.mfFox) window.mfFox.attach(st);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if ((reduce && !cfg.always) || cfg.manual) return st;
     const tick = t => {
       if (!st.on || st.hold) { st.raf = 0; st.last = 0; return; }
       st.raf = requestAnimationFrame(tick);
       const dt = st.last ? Math.min(0.05, (t - st.last) / 1000) : 0; st.last = t;
+      if (window.mfFox) window.mfFox.step(dt, st);
       if (st.wait > 0) { st.wait -= dt; return; }
       let x = st.x + st.speed * dt;
       if (x > st.L.xOut) { x = st.L.xIn; st.wait = 2.5; }                 // gone past: rest, then come in from the left edge
@@ -6070,13 +6256,14 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     };
     st.go = () => { if (!st.raf && st.on && !st.hold) st.raf = requestAnimationFrame(tick); };
     if ('IntersectionObserver' in window) {
-      st.io = new IntersectionObserver(en => { en.forEach(e => { if (e.isIntersecting) { st.on = true; st.go(); } else { st.on = false; st.wait = 0; render(st.L.x0); } }); }, { rootMargin: '0px 0px -8% 0px' });
+      st.io = new IntersectionObserver(en => { en.forEach(e => { if (e.isIntersecting) { st.on = true; st.go(); } else { st.on = false; st.wait = 0; render(st.L.x0); if (window.mfFox) window.mfFox.reset(); } }); }, { rootMargin: '0px 0px -8% 0px' });
       st.io.observe(strip);
     } else { st.on = true; st.go(); }
     return st;
   }
   window.mfWalk = { init, render, hold: v => { if (st) { st.hold = !!v; if (st.go) st.go(); } }, info: () => st && { x0: st.L.x0, baseY: st.L.baseY, speed: st.speed, xOut: st.L.xOut, xIn: st.L.xIn, sc: st.L.sc, top: st.L.top, Hpx: st.L.Hpx } };
 })();
+
 </script>
 <script id="mf-walk-init-js">
 // Builds the walking caravan where the still camel stands, and again when the road's size changes.
