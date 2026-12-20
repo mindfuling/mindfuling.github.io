@@ -6989,7 +6989,6 @@ function init(){
   var st=document.createElement('style');st.textContent='html.mf-boa-ate,html.mf-boa-ate *{cursor:none!important}';document.head.appendChild(st);
   var hero=document.getElementById('home'),road=document.getElementById('road');
   if(hero){var hb=new Boa({host:hero,pal:'night',place:heroPlace,anchor:heroAnchor,eats:false,z:1});hb.moon=new Moon(hb,function(){return hb.moonInfo});boas.push(hb)}
-  if(road){boas.push(new Boa({host:road,pal:'sand',place:roadPlace,spark:false,z:1}))}
   kick();
 }
 if(document.readyState==='complete')init();else window.addEventListener('load',init);
