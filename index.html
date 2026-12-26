@@ -1007,6 +1007,7 @@ html header[data-screen-label="헤더"]>a>span:last-child{font-family:'MF Wordma
 .mf-hz .gl-mist i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(255,247,240,.62),rgba(241,233,245,.26) 58%,rgba(237,230,246,0));will-change:transform;animation:glmist 26s ease-in-out infinite alternate}
 html[data-wv^="G"] .mf-hz[data-sc="G"]{display:block}
 html[data-wv^="G"] .mf-dusk:not(.is-static) .mf-dusk-scene{visibility:hidden!important}
+html[data-wv^="G"] .mf-dusk-scene :is(circle,ellipse,path,g){animation:none!important}
 /* 담백한 호수: 같은 그림에서 빛을 덜어 냄 — 수평선의 빛·빛길은 옅게, 숨 쉬는 빛과 물속 빛무리는 빼고, 물빛은 차분하게 */
 html[data-wv="G2"] .mf-hz .gl-lake{background:linear-gradient(180deg,#A6CEC8 0%,#84BBB8 4%,#62A1A8 13%,#46889A 30%,#326E86 54%,#265977 78%,#214F71 100%)}
 html[data-wv="G2"] .mf-hz .gl-core,html[data-wv="G2"] .mf-hz .gl-blooms{display:none}
@@ -1671,12 +1672,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .mf-oa-trails path{animation:mfOaTrail 9s steps(180) infinite paused}
 .mf-rd-d .is-flow,.hx-dot.is-flow,.mf-oa-trails .is-flow{animation-play-state:running}
 /* 화면에서 먼 장면은 움직임을 쉬게 함 (화면에 들어오기 전에 다시 움직임) */
-.mf-still,.mf-still::before,.mf-still::after,
-#road.mf-rest .mf-oa-glow,#road.mf-rest .mf-oa-rip,#road.mf-rest .mf-oa-sway,#road.mf-rest .mf-oa-twk,#road.mf-rest .mf-oa-star,#road.mf-rest .mf-oa-ray,#road.mf-rest .mf-th-leaf,#road.mf-rest .mf-th-lf,#road.mf-rest .mf-th-lfd1,#road.mf-rest .mf-th-lfd2,#road.mf-rest .mf-th-lfd3,#road.mf-rest .mf-th-lfd4,#road.mf-rest .mf-th-lfd5,#road.mf-rest .mf-th-key,#road.mf-rest .mf-th-kd,#road.mf-rest .mf-th-breath,#road.mf-rest .mf-th-ink,#road.mf-rest .mf-th-pen,#road.mf-rest .mf-th-dline,#road.mf-rest .mf-th-sglow,#road.mf-rest .mf-th-lid,#road.mf-rest .mf-th-steam,#road.mf-rest .mf-th-puff{animation-play-state:paused!important}
+.mf-nap,.mf-still,.mf-still::before,.mf-still::after,
+.mf-off .mf-oa-glow,.mf-off .mf-oa-rip,.mf-off .mf-oa-sway,.mf-off .mf-oa-twk,.mf-off .mf-oa-star,.mf-off .mf-oa-ray,.mf-off .mf-th-leaf,.mf-off .mf-th-lf,.mf-off .mf-th-lfd1,.mf-off .mf-th-lfd2,.mf-off .mf-th-lfd3,.mf-off .mf-th-lfd4,.mf-off .mf-th-lfd5,.mf-off .mf-th-key,.mf-off .mf-th-kd,.mf-off .mf-th-breath,.mf-off .mf-th-ink,.mf-off .mf-th-pen,.mf-off .mf-th-dline,.mf-off .mf-th-sglow,.mf-off .mf-th-lid,.mf-off .mf-th-steam,.mf-off .mf-th-puff{animation-play-state:paused!important}
 [data-mfstars]{content-visibility:auto}
+.mf-far{visibility:hidden!important}
 #home > svg.hx-far,[data-mfref="railfill"]{will-change:transform}
 /* 화면에서 먼 물 장면의 그림은 빼 둠 (단추·글은 그대로) */
-.is-away .mf-dusk-sky,.is-away .mf-dusk-sun,.is-away .mf-dusk-skystars,.is-away .mf-dusk-scene,.is-away .mf-dusk-deep,.is-away .mf-hz{visibility:hidden!important}
 @media (max-width:840px) and (max-aspect-ratio:1/1){#home > svg.hx-far{overflow:hidden!important}}
 @media (prefers-reduced-motion:reduce){.mf-rd-w,.mf-rd-c{top:0;height:100%!important}.mf-rd-w{-webkit-mask-image:none;mask-image:none}}
 </style>
@@ -2554,6 +2555,75 @@ window.MF_SITE = {
     var A = a[lo], B = a[hi], k = B[0] > A[0] ? (s - A[0]) / (B[0] - A[0]) : 0;
     return [A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
   }
+  /* 스크롤을 따라 옮겨지는 것들은 되도록 브라우저에 맡김(ScrollTimeline): 스크롤되는 바로 그 순간 함께 움직여 한 박자 늦지 않음.
+     맡길 수 없는 브라우저에서는 아래 tick이 옮김 */
+  var line = null, rides = {}, rideKey = '', rideVh = 0, riders = [], checks = 0, nudged = false;
+  try { if (!reduced && window.ScrollTimeline && window.Animation && 'rangeStart' in Animation.prototype && window.CSS && CSS.supports('translate', '0 1px') && document.scrollingElement) line = new ScrollTimeline({ source: document.scrollingElement, axis: 'block' }); } catch (e) { line = null; }
+  function ride(name, el, frames, a, b, easing) {   /* 스크롤 a~b(px) 동안 frames를 따라 움직임 */
+    var was = rides[name];
+    rides[name] = el.animate(frames, { timeline: line, rangeStart: a.toFixed(3) + 'px', rangeEnd: b.toFixed(3) + 'px', fill: 'both', easing: easing || 'linear' });
+    if (was) was.cancel();
+  }
+  function rideHill(name, el, k) {   /* 먼 언덕: 화면의 점 하나씩 딱 맞춰 내려감 (사이에 걸치면 가는 선이 흐려짐) */
+    var n = Math.max(1, Math.round(rideVh * 1.3 * k * dpr)), svg = el.nodeName === 'svg';   /* svg는 translate를 브라우저가 따로 맡아 주지 않아 transform으로 */
+    function at(y) { return svg ? { transform: 'translate3d(-50%,' + y + 'px,0)' } : { translate: '0 ' + y + 'px' }; }
+    ride(name, el, [at(0), at(n / dpr)], -0.5 / (k * dpr), (n - 0.5) / (k * dpr), 'steps(' + n + ',end)');
+  }
+  function carry(sy, vh) { return (Math.min(1, Math.max(0, (sy + vh - pilgTop) / (pilgH + vh))) - 0.5) * 70; }   /* 맺음 그림이 옆으로 가 있는 만큼(px) */
+  function roadAt(sy, vh) { return Math.max(Math.min(run.h, vh * 0.36), sy + vh * 0.66 - run.top); }   /* 길이 펼쳐진 곳 (길 위에서부터 px) */
+  function rideSet() {
+    var vh = window.innerHeight, key = [dpr, heroK, run.top, run.w, run.h, run.L, pilgTop, pilgH].join(), i;
+    if (key === rideKey && (vh === rideVh || !flowOn)) return;   /* 주소창만 움직였으면 스크롤이 멈춘 뒤에 다시 묶음 (그동안은 nudge가 맞춤) */
+    if (!rideKey || nudged) rideFlat();
+    rideKey = key; rideVh = vh;
+    if (hstars) ride('stars', hstars, [{ translate: '0 0' }, { translate: '0 ' + (vh * 0.182).toFixed(2) + 'px' }], 0, vh * 1.3);
+    if (farSvg) { rideHill('far', farSvg, 0.05 * heroK); riders.forEach(function (el, j) { rideHill('rider' + j, el, 0.05 * heroK); }); }
+    if (midSvg) rideHill('mid', midSvg, 0.028 * heroK);
+    if (run.pts && run.h) {
+      var base = run.top - vh * 0.66, y0 = roadAt(0, vh), y1 = run.h + 260;
+      ride('win', rdWin, [{ translate: '0 ' + y0 + 'px' }, { translate: '0 ' + y1 + 'px' }], base + y0, base + y1);
+      ride('in', rdIn, [{ translate: '0 ' + -y0 + 'px' }, { translate: '0 ' + -y1 + 'px' }], base + y0, base + y1);
+      var p0 = Math.max(0.01, y0 / run.h), f = [], N = 200;
+      for (i = 0; i <= N; i++) {
+        var q = spot(p0 + (0.99 - p0) * i / N);
+        f.push({ transform: 'translate3d(' + (q[0] * run.w / 720).toFixed(2) + 'px,' + (q[1] * run.h / roadH).toFixed(2) + 'px,0)', opacity: Math.max(0, Math.min(1, (roadH - q[1]) / 200)).toFixed(3), offset: i / N });
+      }
+      f.push({ transform: f[N].transform, opacity: 0, offset: 1 });
+      ride('spark', rSpark, f, base + p0 * run.h, base + 0.99 * run.h);
+    }
+    if (caravan && pilgH) ride('caravan', caravan, [{ translate: '-35px 0' }, { translate: '35px 0' }], pilgTop - vh, pilgTop + pilgH);
+    if (rides.win && !(rides.win.rangeStart && rides.win.rangeStart.offset)) throw 0;   /* 스크롤 구간을 모르는 브라우저 */
+  }
+  function rideFlat() {   /* 묶은 자리에 더 옮겨 둔 것을 비움 */
+    nudged = false; if (rSpark) rSpark.style.translate = 'none';
+    [rdWin, rdIn, caravan].forEach(function (el) { if (el) el.style.transform = 'none'; });
+  }
+  function nudge(sy, vh) {   /* 주소창이 숨거나 나오며 화면 높이가 바뀌는 동안: 묶어 둔 자리에서 모자란 만큼만 더 옮김 */
+    if (vh === rideVh) { if (nudged) rideFlat(); return; }
+    nudged = true;
+    if (run.pts && run.h) {
+      var end = run.h + 260, a = Math.min(end, roadAt(sy, rideVh)), b = Math.min(end, roadAt(sy, vh)), d = (b - a).toFixed(2);
+      rdWin.style.transform = 'translate3d(0,' + d + 'px,0)'; rdIn.style.transform = 'translate3d(0,' + -d + 'px,0)';
+      var p = spot(Math.min(0.99, a / run.h)), q = spot(Math.min(0.99, b / run.h));
+      rSpark.style.translate = ((q[0] - p[0]) * run.w / 720).toFixed(1) + 'px ' + ((q[1] - p[1]) * run.h / roadH).toFixed(1) + 'px';
+    }
+    if (caravan && pilgH) caravan.style.transform = 'translate3d(' + (carry(sy, vh) - carry(sy, rideVh)).toFixed(1) + 'px,0,0)';
+  }
+  function rideStop() {   /* 맡길 수 없으면 원래 방식으로 */
+    for (var k in rides) rides[k].cancel();
+    line = null; rides = {}; run.at = null; if (farSvg) farSvg.mfRide = null;
+    rideFlat();
+    onScroll();
+  }
+  function rideCheck() {   /* 정말 제자리에 와 있는지 몇 번 견주어 봄 */
+    if (!line || !rides.win || checks > 3) return; checks++;
+    var at = Math.min(roadAt(window.scrollY, rideVh), run.h + 260), is = parseFloat(getComputedStyle(rdWin).translate.split(' ')[1]);
+    if (!(Math.abs(is - at) < 3)) rideStop();
+  }
+  if (line && farSvg) farSvg.mfRide = function (el) {   /* 언덕 뒤에 숨은 것도 언덕과 같이. 언덕이 지금 내려가 있는 만큼을 돌려줌 */
+    if (riders.indexOf(el) < 0) { riders.push(el); if (rideKey) rideHill('rider' + (riders.length - 1), el, 0.05 * heroK); }
+    return Math.round(Math.max(0, Math.min(window.scrollY, rideVh * 1.3)) * 0.05 * heroK * dpr) / dpr;
+  };
   function measure() {
     if (rd && rPath) {
       var rr = rd.getBoundingClientRect(), h = Math.round(rr.height);
@@ -2578,9 +2648,10 @@ window.MF_SITE = {
     if (hstars) { starH = hstars.offsetHeight || 1; starQ = -1; }
     moonOn = !!(moon && moon.getClientRects().length); railOn = !!(railFill && railFill.getClientRects().length); totalAt = 0;
     if (pilg) { var pr = pilg.getBoundingClientRect(); pilgTop = pr.top + window.scrollY; pilgH = pr.height; }
+    if (line) try { rideSet(); } catch (e) { rideStop(); }
     onScroll();
   }
-  var rafP = false;
+  var rafP = false, tickY = 0, farPics = [];   /* farPics: 멀리 있는 동안 빼 두는 그림들 */
   function onScroll() { if (rafP) return; rafP = true; requestAnimationFrame(tick); }
   function tick() {
     rafP = false;
@@ -2589,6 +2660,9 @@ window.MF_SITE = {
     var s = sy > 24;
     if (s !== scrolled) { scrolled = s; paintHeader(); }
     if (reduced) return;
+    if (line) nudge(sy, vh);
+    if (Math.abs(sy - tickY) > vh) farPics.forEach(function (x) { x.classList.remove('mf-far'); });   /* 크게 건너뛰면 빼 둔 그림을 바로 모두 되돌림 */
+    tickY = sy;
     if (hstars) restStars(sy);
     var hy = Math.min(sy, heroEnd);
     if (heroTxt && hy !== heroAt && (sy > 0 || heroTouched)) {
@@ -2598,24 +2672,23 @@ window.MF_SITE = {
     }
     if (sy < vh * 1.3) {
       if (moonOn) moon.style.transform = 'translate3d(0,' + (sy * 0.22).toFixed(1) + 'px,0)';
-      if (hstars && starN < stars.length) hstars.style.transform = 'translate3d(0,' + (sy * 0.14).toFixed(1) + 'px,0)';
-      if (farSvg) {
+      if (hstars && !line && starN < stars.length) hstars.style.transform = 'translate3d(0,' + (sy * 0.14).toFixed(1) + 'px,0)';
+      if (farSvg && !line) {
         farSvg.mfY = Math.round(sy * 0.05 * heroK * dpr) / dpr;
         farSvg.style.transform = 'translate3d(-50%,' + farSvg.mfY.toFixed(2) + 'px,0)';
         if (farSvg.mfFollow) farSvg.mfFollow();   /* 능선 뒤에 숨은 뱀도 능선과 같이 */
       }
-      if (midSvg) midSvg.style.transform = 'translate3d(-50%,' + (Math.round(sy * 0.028 * heroK * dpr) / dpr).toFixed(2) + 'px,0)';
+      if (midSvg && !line) midSvg.style.transform = 'translate3d(-50%,' + (Math.round(sy * 0.028 * heroK * dpr) / dpr).toFixed(2) + 'px,0)';
     }
     if (run.pts && run.h) {
-      var y = Math.max(Math.min(run.h, vh * 0.36), sy + vh * 0.66 - run.top);   /* 길이 펼쳐진 곳 (길 위에서부터 px) */
+      var y = roadAt(sy, vh);
       var at = Math.round(Math.min(y, run.h + 260));                             /* 끝을 지나서도 더 옮겨, 흐린 끝이 길 밖으로 빠져나가게 */
       if (at !== run.at) {
         run.at = at;
         var p = Math.min(1, y / run.h);
         rClip.setAttribute('height', (p * roadH).toFixed(1));                    /* 오아시스·샛길이 나타날 때를 정하는 값 */
-        rdWin.style.transform = 'translate3d(0,' + at + 'px,0)';
-        rdIn.style.transform = 'translate3d(0,' + -at + 'px,0)';
-        if (p > 0.01 && p < 0.99) {
+        if (line) { /* 길 창과 작은 빛은 스크롤에 묶여 있음 */ }
+        else if (rdWin.style.transform = 'translate3d(0,' + at + 'px,0)', rdIn.style.transform = 'translate3d(0,' + -at + 'px,0)', p > 0.01 && p < 0.99) {
           var q = spot(p);
           rSpark.style.transform = 'translate3d(' + (q[0] * run.w / 720).toFixed(1) + 'px,' + (q[1] * run.h / roadH).toFixed(1) + 'px,0)';
           rSpark.style.opacity = Math.max(0, Math.min(1, (roadH - q[1]) / 200)).toFixed(3);
@@ -2625,15 +2698,13 @@ window.MF_SITE = {
     if (railOn) {
       if (total > 0) railFill.style.transform = 'scaleY(' + Math.min(1, Math.max(0, sy / total)).toFixed(4) + ')';
     }
-    if (caravan && pilgH) {
-      var pp = Math.min(1, Math.max(0, (sy + vh - pilgTop) / (pilgH + vh)));
-      caravan.style.transform = 'translate3d(' + ((pp - 0.5) * 70).toFixed(1) + 'px,0,0)';
-    }
+    if (caravan && pilgH && !line) caravan.style.transform = 'translate3d(' + carry(sy, vh).toFixed(1) + 'px,0,0)';
   }
   /* 점점이 흐르는 움직임은 화면에 보이고 스크롤이 멈춰 있을 때만 */
   var flowing = [], flowOn = false, flowT;
   function flow() {
     var vh = window.innerHeight, was = flowing; flowOn = true; flowing = [];
+    rideCheck(); if (line) try { rideSet(); } catch (e) { rideStop(); }
     Array.prototype.forEach.call(document.querySelectorAll('.mf-rd,.mf-oa-trails,#home > svg.hx-far'), function (box) {
       var r = box.getBoundingClientRect();
       if (r.bottom > 0 && r.top < vh) Array.prototype.push.apply(flowing, box.querySelectorAll('.mf-rd-d path,.mf-oa-trails > path,.hx-dot'));
@@ -2657,12 +2728,23 @@ window.MF_SITE = {
     var rest = function (ents) {
       ents.forEach(function (e) {
         var sec = e.target, off = !e.isIntersecting; sec.classList.toggle('mf-rest', off);
-        if (off && sec !== road) sec.mfMove = moving(sec);   /* 길의 오아시스들은 style#mf-rd-css의 규칙으로 쉼 */
+        if (off && sec !== road) sec.mfMove = moving(sec);   /* 길의 오아시스들은 아래 oaIo와 .mf-off 규칙으로 하나씩 쉼 */
         (sec.mfMove || []).forEach(function (m) { m.classList.toggle('mf-still', off); });
       });
     };
     var restIo = new IntersectionObserver(rest, { rootMargin: '60% 0px' }), homeIo = new IntersectionObserver(rest);
     actIds.forEach(function (id) { var el = document.getElementById(id); if (el) (id === 'home' ? homeIo : restIo).observe(el); });
+    /* 길의 오아시스: 화면을 벗어나면 저절로 움직이는 조각이 쉬고, 한 화면보다 멀어지면 그림을 빼 둠 (단추는 그대로 있어 키보드로도 갈 수 있음) */
+    var oaIo = new IntersectionObserver(function (ents) {
+      ents.forEach(function (e) { var fl = e.target.querySelector('.mf-oa-fl'); if (fl) fl.classList.toggle('mf-off', !e.isIntersecting); });
+    }, { rootMargin: '12% 0px' });
+    var farIo = new IntersectionObserver(function (ents) {
+      ents.forEach(function (e) { e.target.mfFar.forEach(function (x) { x.classList.toggle('mf-far', !e.isIntersecting); }); });
+    }, { rootMargin: '110% 0px' });
+    var farAway = function (el, pics) { if (!el) return; el.mfFar = Array.prototype.slice.call(pics); farPics = farPics.concat(el.mfFar); farIo.observe(el); };
+    Array.prototype.forEach.call(document.querySelectorAll('#road .mf-oa'), function (b) { oaIo.observe(b); farAway(b, b.querySelectorAll('.mf-oa-fl')); });
+    farAway(document.getElementById('home'), document.querySelectorAll('#home > svg.hx-far,#home > .hx-fg'));
+    farAway(road, document.querySelectorAll('#road > .mf-rd,#road > .mf-oa-trails,#road > .mf-oa-trfx,#road > .mf-tr-layer'));
   }
   var rzT;
   window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(function () { measure(); rotFit(); hush(); }, 160); });
@@ -3879,7 +3961,7 @@ window.MF_SITE = {
     P.cx = r.left + r.width / 2 - st.left; P.cy = r.top + r.height / 2 - st.top; P.rx = r.width / 2; P.ry = r.height / 2;
     dpr = Math.min(1.5, window.devicePixelRatio || 1);
     var nw = Math.round(W * dpr), nh = Math.round(H * dpr);
-    if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; if (cur >= 0) draw(cur, performance.now() / 1000); }   // 크기를 바꾸면 캔버스가 지워지므로 바로 다시 그림(휴대폰 주소창이 나타날 때 오아시스가 비치던 것)
+    if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; empty = false; if (cur >= 0) draw(cur, performance.now() / 1000); }   // 크기를 바꾸면 캔버스가 지워지므로 바로 다시 그림(휴대폰 주소창이 나타날 때 오아시스가 비치던 것)
   }
   // 작은 빛(영혼): 깊은 물속을 자유롭게 헤엄치다 화면 한가운데(마인드맵의 가운데 별 자리)에 멈춰 북극성이 됨
   function soulAt(p, t) {
@@ -4004,11 +4086,11 @@ window.MF_SITE = {
   function fbm(x, y, s, oct) { var v = 0, a = 0.5, f = 1, n = 0; for (var o = 0; o < oct; o++) { v += a * vnoise(x * f, y * f, s + o * 13); n += a; a *= 0.5; f *= 2.03; } return v / n; }
   var NT = TOP[TOP.length - 1], NB2 = BOT[BOT.length - 1], NM = NT.map(function (v, k) { return Math.round(v * 0.45 + NB2[k] * 0.55); });   // 끝은 지금 사이트의 밤하늘 그대로
   // 번짐 무늬와 크고 흐린 빛은 작은 그림(mc·fc·soft)에 그려 화면 크기로 늘림 — 휴대폰에서도 가볍게
-  var cs = 4, SS = 2, gw = 0, gh = 0, T1, T2, T3, N1, N3, PH, NAL, WV, FY, PD, mc, mx, md, fc, fx2, fd, rc, rx, rd, soft, sx, fMode = '';
+  var cs = 4, SS = 2, gw = 0, gh = 0, T1, T2, T3, N1, N3, PS, PC, NAL, WV, FY, PD, ROW, mc, mx, md, fc, fx2, fd, rc, rx, rd, soft, sx, fMode = '';
   function field() {
     cs = Math.max(4, Math.sqrt(W * H / 22000)); gw = Math.ceil(W / cs) + 1; gh = Math.ceil(H / cs) + 1; SS = 2 / dpr;   // 작은 그림 한 칸 = 화면 점 두 개
     var n = gw * gh, i = 0, x, y;
-    T1 = new Float32Array(n); T2 = new Float32Array(n); T3 = new Float32Array(n); N1 = new Float32Array(n); N3 = new Float32Array(n); PH = new Float32Array(n); NAL = new Float32Array(n); WV = new Float32Array(gw); FY = new Float32Array(gw); PD = new Float32Array(gw);
+    T1 = new Float32Array(n); T2 = new Float32Array(n); T3 = new Float32Array(n); N1 = new Float32Array(n); N3 = new Float32Array(n); PS = new Float32Array(n); PC = new Float32Array(n); NAL = new Float32Array(n); WV = new Float32Array(gw); FY = new Float32Array(gw); PD = new Float32Array(gw); ROW = new Int8Array(gh).fill(-1);
     if (!mc) { mc = document.createElement('canvas'); fc = document.createElement('canvas'); rc = document.createElement('canvas'); soft = document.createElement('canvas'); }
     mc.width = fc.width = rc.width = gw; mc.height = fc.height = rc.height = gh; mx = mc.getContext('2d'); fx2 = fc.getContext('2d'); rx = rc.getContext('2d');
     soft.width = Math.ceil(W / SS); soft.height = Math.ceil(H / SS); sx = soft.getContext('2d');
@@ -4023,33 +4105,44 @@ window.MF_SITE = {
         T3[i] = u + 0.04 * (fbm(ux * 0.6 + 5, uy * 0.9 + 43, 59, 3) - 0.5) + 0.012 * (fbm(ux * 2.4 + 9, uy * 2.4 + 3, 71, 2) - 0.5);
         T2[i] = u + 0.06 * (fbm(ux * 0.9 + 31, uy * 1.2 + 7, 37, 3) - 0.5);
         T1[i] = u + 0.1 * (fbm(ux * 0.8, uy * 1.1, 11, 3) - 0.5);
-        N1[i] = fbm(ux * 1.5 + 40, uy * 1.5 + 17, 53, 4); N3[i] = fbm(ux * 1.2 + 63, uy * 1.2 + 29, 83, 3);
-        PH[i] = fbm(ux * 3 + 3, uy * 3 + 11, 29, 2) * 12.566;
+        N1[i] = 0.7 + 0.6 * fbm(ux * 1.5 + 40, uy * 1.5 + 17, 53, 4); N3[i] = 0.72 + 0.56 * fbm(ux * 1.2 + 63, uy * 1.2 + 29, 83, 3);
+        var ph = fbm(ux * 3 + 3, uy * 3 + 11, 29, 2) * 12.566; PS[i] = Math.sin(ph); PC[i] = Math.cos(ph);
         md.data[4 * i] = r0; md.data[4 * i + 1] = g0; md.data[4 * i + 2] = b0;
         rd.data[4 * i] = 218; rd.data[4 * i + 1] = 246; rd.data[4 * i + 2] = 238;   // 수면 가장자리에 맺히는 빛
       }
     }
   }
-  function glazeColor(mode, r, g, b) { if (fMode === mode) return; fMode = mode; var d = fd.data; for (var i = 0, n = gw * gh; i < n; i++) { d[4 * i] = r; d[4 * i + 1] = g; d[4 * i + 2] = b; } }
+  function glazeColor(mode, r, g, b) { if (fMode === mode) return; fMode = mode; ROW.fill(-1); var d = fd.data; for (var i = 0, n = gw * gh; i < n; i++) { d[4 * i] = r; d[4 * i + 1] = g; d[4 * i + 2] = b; } }
   function sst(v) { return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); }
   // 물이 차오르는 모양: 맨 아래에서 시작해 수면이 수평으로 올라옴. 수면 바로 아래는 맑아서 잠긴 풍경이 비치고, 깊어질수록 물빛이 짙어짐
   // 수면에는 잔물결이 옆으로 흐르고, 가장자리에 빛이 살짝 맺힘. 그 앞쪽으로는 옅은 물기가 먼저 스밈
   function rise(e) { return -0.1 + 1.48 * Math.pow(e, 1.35); }   // 수면 높이(화면 맨 아래 0 → 맨 위 1): 호수 안에서 천천히 솟기 시작해 점점 빨리 차오름
   function washMask(e, t) {
-    var E = rise(e), a = md.data, f = fd.data, r = rd.data, i = 0, x, y;
+    var E = rise(e), a = md.data, f = fd.data, r = rd.data, i = 0, j, x, y, k0 = Math.sin(t * 0.6) * 0.006, k1 = Math.cos(t * 0.6) * 0.006, rim = 255 * K.rim, y0 = gh, y1 = 0;
     glazeColor('w', K.glaze[0], K.glaze[1], K.glaze[2]);
     for (x = 0; x < gw; x++) { var px = x * cs; WV[x] = 0.007 * Math.sin(px * 0.011 + t * 0.9) + 0.005 * Math.sin(px * 0.027 - t * 1.3 + 1.7); FY[x] = 1e9; }   // 옆으로 흘러가는 잔물결
-    for (y = 0; y < gh; y++) for (x = 0; x < gw; x++, i++) {
-      var w = 0.006 * Math.sin(t * 0.6 + PH[i]) + WV[x];
-      var d3 = E - T3[i] + w, s3 = sst(d3 / 0.024), s1 = sst((E - T1[i] + w + 0.05) / 0.07), s2 = sst((E - T2[i] + w + 0.02) / 0.035);
-      if (FY[x] > 1e8 && d3 >= 0) FY[x] = y === 0 ? -cs : (y - 1 + PD[x] / (PD[x] - d3)) * cs;   // 이 세로줄에서 수면이 있는 높이(수면 선을 그릴 때 씀)
-      PD[x] = d3;
-      var rr = (d3 - 0.012) / 0.014; rr = Math.exp(-rr * rr);
-      NAL[i] = s3; a[4 * i + 3] = 255 * s3 * (0.58 + 0.42 * sst((d3 - 0.015) / 0.2));
-      f[4 * i + 3] = 255 * Math.min(1, 0.1 * s1 + 0.14 * s2);
-      r[4 * i + 3] = 255 * K.rim * rr;
+    for (y = 0; y < gh; y++) {
+      // 수면보다 한참 위(아무것도 없음)와 한참 아래(물이 가득)는 값이 늘 같으니, 바뀐 줄만 한 번 채움
+      var u = 1 - y * cs / H, st = u >= E + 0.12 ? 0 : u <= E - 0.262 ? 1 : 2;
+      if (st < 2) {
+        if (ROW[y] !== st) {
+          ROW[y] = st; NAL.fill(st, i, i + gw); y0 = Math.min(y0, y); y1 = y + 1;
+          for (j = 4 * i + 3, x = 0; x < gw; x++, j += 4) { a[j] = st ? 255 : 0; f[j] = st ? 61 : 0; r[j] = 0; }
+        }
+        if (st && y === 0) FY.fill(-cs);
+        i += gw; continue;
+      }
+      ROW[y] = 2; y0 = Math.min(y0, y); y1 = y + 1;
+      for (x = 0; x < gw; x++, i++) {
+        var w = k0 * PC[i] + k1 * PS[i] + WV[x], d3 = E - T3[i] + w, s3 = d3 <= 0 ? 0 : sst(d3 / 0.024), rr = (d3 - 0.012) / 0.014;
+        if (d3 >= 0 && FY[x] > 1e8) FY[x] = y === 0 ? -cs : (y - 1 + PD[x] / (PD[x] - d3)) * cs;   // 이 세로줄에서 수면이 있는 높이(수면 선을 그릴 때 씀)
+        PD[x] = d3; NAL[i] = s3; j = 4 * i + 3;
+        a[j] = s3 && 255 * s3 * (0.58 + 0.42 * sst((d3 - 0.015) / 0.2));
+        f[j] = 25.5 * sst((E - T1[i] + w + 0.05) / 0.07) + 35.7 * sst((E - T2[i] + w + 0.02) / 0.035);
+        r[j] = rr > 2.4 || rr < -2.4 ? 0 : rim * Math.exp(-rr * rr);
+      }
     }
-    mx.putImageData(md, 0, 0); fx2.putImageData(fd, 0, 0); rx.putImageData(rd, 0, 0);
+    if (y1) { mx.putImageData(md, 0, 0, 0, y0, gw, y1 - y0); fx2.putImageData(fd, 0, 0, 0, y0, gw, y1 - y0); rx.putImageData(rd, 0, 0, 0, y0, gw, y1 - y0); }
   }
   // 수면: 가는 빛의 선(잔물결을 따라 일렁임)과, 수면 바로 아래에서 올라와 터지는 잔 물방울
   var FRO = []; (function () { for (var k = 0; k < 6; k++) FRO.push({ x: rnd(), pd: 1.6 + rnd() * 1.8, ph: rnd() * 6, r: 0.9 + rnd() * 1.5, d: 0.05 + rnd() * 0.08 }); })();
@@ -4069,17 +4162,18 @@ window.MF_SITE = {
     }
     g.globalAlpha = 1;
   }
+  var BELL = new Float32Array(513); for (i = 0; i < 513; i++) BELL[i] = Math.exp(-i / 64);   // 가운데가 봉긋한 곡선을 미리 셈해 둔 표
   // 밤이 번지는 모양: 작은 빛(영혼)이 있는 자리에서 잉크처럼 퍼짐(쪽빛이 먼저 스미고 밤이 뒤따름)
   function nightMask(nb, q, t) {
     var Dm = Math.max(Math.hypot(q[0], q[1]), Math.hypot(W - q[0], q[1]), Math.hypot(q[0], H - q[1]), Math.hypot(W - q[0], H - q[1]));
-    var E = Math.pow(nb, 1.2) * 2.16 - 0.3, a = md.data, f = fd.data, i = 0, x, y, fa = 1 - smoother(seg(nb, 0.72, 1));
+    var E = Math.pow(nb, 1.2) * 2.16 - 0.3, a = md.data, f = fd.data, i = 0, j = 3, x, y, h = 255 * (1 - smoother(seg(nb, 0.72, 1))) * K.halo;
+    var k0 = Math.sin(t * 0.5) * 0.012, k1 = Math.cos(t * 0.5) * 0.012, U = cs / Dm, qx = q[0] / cs, qy = q[1] / cs;
     glazeColor('n', 132, 140, 255);
-    for (y = 0; y < gh; y++) { var dy = y * cs - q[1]; for (x = 0; x < gw; x++, i++) {
-      var dx = x * cs - q[0], d = Math.sqrt(dx * dx + dy * dy) / Dm, w = 0.012 * Math.sin(t * 0.5 + PH[i]);
-      var v3 = E - d * (0.72 + 0.56 * N3[i]) + w - 0.1, s1 = sst((E - d * (0.7 + 0.6 * N1[i]) + w + 0.26) / 0.34), s3 = sst(v3 / 0.34);
-      var hl = (v3 - 0.04) / 0.26; hl = Math.exp(-hl * hl);
-      NAL[i] = s3; a[4 * i + 3] = 255 * s3;
-      f[4 * i + 3] = 255 * fa * K.halo * (0.1 * hl + 0.04 * s1 * (1 - s3));
+    for (y = 0; y < gh; y++) { var dy = (y - qy) * (y - qy); for (x = 0; x < gw; x++, i++, j += 4) {
+      var dx = x - qx, d = Math.sqrt(dx * dx + dy) * U, w = k0 * PC[i] + k1 * PS[i];
+      var v3 = E - d * N3[i] + w - 0.1, s1 = sst((E - d * N1[i] + w + 0.26) / 0.34), s3 = sst(v3 / 0.34), z = (v3 - 0.04) / 0.26; z *= z;
+      NAL[i] = s3; a[j] = 255 * s3;
+      f[j] = h * ((z < 8 ? 0.1 * BELL[(z * 64 + 0.5) | 0] : 0) + 0.04 * s1 * (1 - s3));
     } }
     mx.putImageData(md, 0, 0); fx2.putImageData(fd, 0, 0);
   }
@@ -4258,8 +4352,9 @@ window.MF_SITE = {
   }
   function drawG(p, t) {
     geo();
+    if (p <= 0.02 && empty) return;   // 호수에 빛이 들기 전에는 그릴 것이 없음
     var g = ctx, i; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
-    if (geoW < 0) return;
+    empty = p <= 0.02; if (geoW < 0 || empty) return;
     var e = seg(p, 0.24, 0.47), nb = seg(p, 0.64, 0.84), X0 = -cs / 2, MW = gw * cs, MH = gh * cs, bleed = e < 1;
     if (e > 0) {
       var q = soulG(p, t);
@@ -4342,12 +4437,12 @@ window.MF_SITE = {
     var hideU = p > 0.5;   // 물속 그림이 화면을 다 덮은 뒤: 그 아래 그림은 숨김(휴대폰에서 스크롤 중 비쳐 보이지 않게)
     if (hideU !== underHidden) { underHidden = hideU; under.forEach(function (e) { e.style.visibility = hideU ? 'hidden' : ''; }); }
     var a = smoother(seg(p, 0, 0.24)), n = smoother(seg(p, 0.28, 0.5));
-    skyD.style.opacity = a.toFixed(3); skyN.style.opacity = n.toFixed(3);
+    skyD.style.opacity = a.toFixed(3); if (!isG() || geoW < 0) skyN.style.opacity = n.toFixed(3);   // 빛나는 호수에서는 applyG가 정함
     sun.style.transform = 'translate(-50%,-50%) translateY(' + (0.42 * H * a).toFixed(1) + 'px)'; sun.style.opacity = (1 - 0.85 * a).toFixed(3);
     skySt.style.opacity = smoother(seg(p, 0.1, 0.3)).toFixed(3);
     var h = smoother(seg(p, 0.14, 0.24));
     head.style.opacity = (1 - h).toFixed(3); head.style.transform = 'translateY(' + (-30 * h).toFixed(1) + 'px)';
-    scene.style.transform = 'translateY(' + (34 * (1 - a)).toFixed(2) + '%)';
+    if (!isG()) scene.style.transform = 'translateY(' + (34 * (1 - a)).toFixed(2) + '%)';
     // 마인드맵: 북극성 자리에서 첫째 단어들이 퍼져 나옴
     if (p >= 0.88 && !mapOn) { mapOn = true; mapBox.classList.remove('is-wait'); mapBox.classList.add('is-on'); if (window.mfMapReplay) window.mfMapReplay(); }
     else if (p < 0.84 && mapOn) { mapOn = false; mapBox.classList.add('is-wait'); mapBox.classList.remove('is-on'); }
@@ -4370,24 +4465,37 @@ window.MF_SITE = {
   }
 
   // 스크롤을 부드럽게 따라가고(관성), 화면에 보이는 동안 물속은 계속 살아 움직임. 메뉴로 크게 건너뛰면 바로 맞춤
-  var cur = -1, raf = 0, lastNow = 0, lastDraw = 0, drawn = -1, away = false;
-  function park(r) {   // 화면에서 먼 동안은 그림을 빼 둠 (화면에 들어오기 훨씬 전에 되돌림)
-    var a = r.top > innerHeight * 1.6 || r.bottom < -innerHeight * 0.6;
-    if (a !== away) { away = a; stage.classList.toggle('is-away', a); }
+  var cur = -1, raf = 0, lastNow = 0, lastDraw = 0, drawn = -1, away = false, seen = false, empty = false;
+  // 저절로 움직이는 조각들(하늘의 별 / 호수의 물안개·야자수): 보이지 않는 동안은 쉼
+  var naps = [skySt, band].map(function (e) { return { e: e, on: null, list: null }; });
+  function nap(n, on) {
+    if (!n.e || on === n.on) return; n.on = on;
+    if (!n.list) n.list = (n.e.getAnimations ? n.e.getAnimations({ subtree: true }) : []).map(function (a) { return a.effect && a.effect.target; }).filter(function (e, i, all) { return e && all.indexOf(e) === i; });
+    n.list.forEach(function (e) { e.classList.toggle('mf-nap', on); });
   }
-  function target() { var r = box.getBoundingClientRect(); park(r); return clamp(-r.top / Math.max(1, r.height - H), 0, 1); }
-  function inView() { var r = stage.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }
+  var pics = Array.prototype.slice.call(stage.querySelectorAll('.mf-dusk-sky,.mf-dusk-sun,.mf-dusk-skystars,.mf-dusk-scene,.mf-dusk-deep,.mf-hz')), todo = 0;
+  function target() {
+    var r = box.getBoundingClientRect(), vh = innerHeight, a = r.top > vh * 1.6 || r.bottom < -vh * 0.6, n;
+    // 화면에서 먼 동안은 그림을 빼 둠(화면에 들어오기 훨씬 전에 되돌림). 한꺼번에 하면 그 순간 걸리니 한 장면에 하나씩, 화면 가까이에서는 바로 모두
+    if (a !== away) { away = a; todo = pics.length; }
+    for (n = r.top > vh * 1.1 || r.bottom < -vh * 0.1 ? 1 : todo; todo && n; n--) pics[--todo].classList.toggle('mf-far', away);
+    seen = r.bottom > 0 && r.top < vh;
+    var tg = clamp(-r.top / Math.max(1, r.height - H), 0, 1), dark = !seen || cur > 0.5 && tg > 0.5;
+    nap(naps[0], dark || cur <= 0.1 && tg <= 0.1);
+    nap(naps[1], dark || r.top + H * YH1 - bandHz - 60 > vh);
+    return tg;
+  }
   function tick(now) {
     raf = 0;
     var tg = target(), dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016; lastNow = now;
     if (cur < 0 || Math.abs(tg - cur) > 0.35) cur = tg;
     cur += (tg - cur) * (1 - Math.exp(-dt * 6));
     if (Math.abs(tg - cur) < 0.0004) cur = tg;
-    if (cur === tg && cur === drawn && mCur === (mapOn ? 1 : 0) && !inView()) { lastNow = 0; return; }   // 화면 밖이고 달라진 것이 없으면 쉼
+    if (cur === tg && cur === drawn && mCur === (mapOn ? 1 : 0) && !seen) { lastNow = 0; if (todo) raf = requestAnimationFrame(tick); return; }   // 화면 밖이고 달라진 것이 없으면 쉼
     // 마인드맵이 다 핀 뒤(끝에 멈춰 있을 때)는 별 반짝임만 가끔 다시 그림 — 휴대폰에서 지도가 가볍게 돌도록
     var settledEnd = cur === tg && cur >= 0.96 && mCur === (mapOn ? 1 : 0);
-    if (!settledEnd || now - lastDraw > 140) { apply(cur); draw(cur, now / 1000); lastDraw = now; drawn = cur; }
-    if (cur !== tg || (inView() && cur > (isG() ? 0.02 : 0.22))) raf = requestAnimationFrame(tick); else lastNow = 0;
+    if (!settledEnd || now - lastDraw > 140) { if (cur !== drawn || mCur !== (mapOn ? 1 : 0)) apply(cur); draw(cur, now / 1000); lastDraw = now; drawn = cur; }
+    if (cur !== tg || todo || (seen && cur > (isG() ? 0.02 : 0.22))) raf = requestAnimationFrame(tick); else lastNow = 0;
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
   window.addEventListener('scroll', kick, { passive: true });
@@ -4899,7 +5007,10 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   window.addEventListener('load', later);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
   if (window.MutationObserver) {   /* 오아시스가 나타나는 순간(is-in)에도 다시 봄 */
-    var mo = new MutationObserver(function () { kick(); later(); });
+    var ins = '', mo = new MutationObserver(function () {   /* 커지거나 깨어나는 표시가 바뀔 때는 다시 재지 않음 */
+      var k = wk.map(function (b) { return b.classList.contains('is-in') ? 1 : 0; }).join('');
+      if (k !== ins) { ins = k; kick(); later(); }
+    });
     wk.forEach(function (b) { mo.observe(b, { attributes: true, attributeFilter: ['class'] }); });
   }
   if (hoverMode) wk.forEach(function (b) {
@@ -5973,6 +6084,85 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
   window.mfTeaParts = { heap, basket, leaf, sm };
 })();
 </script>
+<script id="mf-ink-js">
+// Paints a small moving SVG drawing (kept outside the document) onto a canvas, shape for shape.
+// Changing many pieces of a drawing inside the page makes the browser sort all of its layers again on every frame; a canvas does not.
+// Knows what the caravan and the fox are made of: g, path, circle, ellipse, rect, one-shape clip paths, plain colours, translate/rotate/scale.
+(function () {
+  const NUM = /-?[\d.]+(?:e-?\d+)?/g, RAD = Math.PI / 180, FORM = ['d', 'cx', 'cy', 'rx', 'ry', 'r'], MOVES = FORM.concat('transform', 'opacity', 'fill-opacity');
+  const nums = v => (v.match(NUM) || []).map(Number);
+  function read(el, up) {
+    const a = k => el.getAttribute(k), n = { el, tag: el.tagName, kids: [] };
+    n.fill = a('fill') || up.fill; n.stroke = a('stroke') || up.stroke;
+    n.sw = +(a('stroke-width') || up.sw); n.cap = a('stroke-linecap') || up.cap; n.so = +(a('stroke-opacity') || 1);
+    for (const k of el.children) if (!/^(defs|clipPath)$/.test(k.tagName)) n.kids.push(read(k, n));
+    return n;
+  }
+  window.mfInk = function (svg, w, h, room) {   // w, h: size on the page in px; room: how far the drawing may reach outside its box
+    const vb = nums(svg.getAttribute('viewBox')), root = read(svg, { fill: '#000', stroke: 'none', sw: 1, cap: 'butt' });
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.setAttribute('aria-hidden', 'true');
+    let d = 0, was = '', clips = {};
+    function size() {
+      const vv = window.visualViewport, z = (window.devicePixelRatio || 1) * Math.min(3, vv ? Math.max(1, vv.scale) : 1);
+      if (z === d) return; d = z; was = '';
+      cv.width = Math.ceil((w + 2 * room) * d); cv.height = Math.ceil((h + 2 * room) * d);
+      cv.style.cssText = `position:absolute;left:${-room}px;top:${-room}px;width:${cv.width / d}px;height:${cv.height / d}px;pointer-events:none`;
+    }
+    function turn(t) {
+      if (!t) return;
+      for (const m of t.match(/[a-z]+\([^)]*\)/g) || []) {
+        const v = nums(m);
+        if (m[0] === 't') g.translate(v[0], v[1] || 0);
+        else if (m[0] === 's') g.scale(v[0], v.length > 1 ? v[1] : v[0]);
+        else if (v.length > 1) { g.translate(v[1], v[2]); g.rotate(v[0] * RAD); g.translate(-v[1], -v[2]); } else g.rotate(v[0] * RAD);
+      }
+    }
+    function shape(e) {
+      const v = k => +(e.getAttribute(k) || 0), t = e.tagName;
+      if (t === 'path') return new Path2D(e.getAttribute('d') || '');
+      const p = new Path2D();
+      if (t === 'rect') { if (v('rx') && p.roundRect) p.roundRect(v('x'), v('y'), v('width'), v('height'), v('rx')); else p.rect(v('x'), v('y'), v('width'), v('height')); }
+      else p.ellipse(v('cx'), v('cy'), v(t === 'circle' ? 'r' : 'rx'), v(t === 'circle' ? 'r' : 'ry'), 0, 0, Math.PI * 2);
+      return p;
+    }
+    function clip(url) { const id = url.slice(5, -1); g.clip(clips[id] || (clips[id] = shape(svg.querySelector('#' + id).firstElementChild))); }
+    function look(n) {   // everything that can move, as one string
+      let k = ''; const e = n.el;
+      for (const m of MOVES) { const v = e.getAttribute(m); if (v !== null) k += v + ';'; }
+      if (e.style.length) k += e.style.opacity;
+      for (const c of n.kids) k += look(c);
+      return k;
+    }
+    function paint(n, al) {
+      const e = n.el, t = e.getAttribute('transform'), c = e.getAttribute('clip-path'), save = t || c;
+      const o = e.style.opacity !== '' ? e.style.opacity : e.getAttribute('opacity');
+      if (o !== null && o !== '') al *= +o;
+      if (al <= 0) return;
+      if (save) { g.save(); if (n !== root) turn(t); if (c) clip(c); }
+      if (n.tag !== 'g' && n.tag !== 'svg') {
+        let s = ''; for (const m of FORM) s += e.getAttribute(m) + ';';
+        if (s !== n.s) { n.s = s; n.p = shape(e); }   // only what changed shape is built again
+        const p = n.p;
+        if (n.fill !== 'none') { const f = e.getAttribute('fill-opacity'); g.globalAlpha = al * (f === null ? 1 : +f); g.fillStyle = n.fill; g.fill(p); }
+        if (n.stroke !== 'none') { g.globalAlpha = al * n.so; g.strokeStyle = n.stroke; g.lineWidth = n.sw; g.lineCap = n.cap; g.stroke(p); }
+      }
+      for (const k of n.kids) paint(k, al);
+      if (save) g.restore();
+    }
+    function draw() {
+      const k = look(root); if (k === was) return; was = k;
+      const s = d * w / vb[2];
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+      g.setTransform(s, 0, 0, s, room * d - vb[0] * s, room * d - vb[1] * s); g.miterLimit = 4;
+      paint(root, 1);
+    }
+    size();
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (cv.isConnected) { size(); draw(); } });
+    return { cv, draw };
+  };
+})();
+</script>
 <script id="mf-fox-lead-js">
 // A small fennec fox hides in the sand near the tea caravan with only its ears up.
 // Hover it (or tap it) and it pops out, catches up and trots ahead of the caravan to lead it.
@@ -6074,6 +6264,7 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     o.ear.setAttribute('transform', `rotate(${f1(-13 * F.flick)} -3 -8)`);
     o.eye.setAttribute('ry', (1.4 * (1 - 0.85 * F.blink)).toFixed(2));
     [[o.lNH, 0], [o.lFF, 0.04], [o.lFH, 0.5], [o.lNF, 0.54]].forEach(a => poseLeg(a[0], by, F.ph + a[1], F.S, F.still));
+    o.ink.draw();
   }
   function place() {
     const L = F.st.L;
@@ -6094,7 +6285,7 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     const el = document.createElement('div'); el.className = 'mf-walk-fox';
     const topY = L.baseY - L.top + VB[1] * fs;
     el.style.cssText = `position:absolute;left:0;top:${f1(topY)}px;width:${f1(w)}px;height:${f1(h)}px;pointer-events:none;will-change:transform`;
-    const o = build(); o.svg.setAttribute('width', w); o.svg.setAttribute('height', h); el.appendChild(o.svg);
+    const o = build(); o.ink = window.mfInk(o.svg, w, h, 8); el.appendChild(o.ink.cv);
     // a generous, invisible touch target around the ears
     const hit = document.createElement('span');
     const hw = Math.max(44, 34 * fs), hh = Math.max(40, 34 * fs), hcx = (24 - VB[0]) * fs, hcy = (-12 - VB[1]) * fs;
@@ -6118,8 +6309,8 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
       // now and then an ear twitches, so the hidden fox feels alive
       F.idle -= dt;
       if (F.idle < 0) { F.ct = 0; F.cue = 1; F.idle = 4 + Math.random() * 4; }
-      if (F.cue) { F.ct += dt; const p = Math.min(1, F.ct / 0.34); F.flick = Math.sin(Math.PI * p); if (p >= 1) { F.cue = 0; F.flick = 0; } }
-      draw(); return;
+      if (F.cue) { F.ct += dt; const p = Math.min(1, F.ct / 0.34); F.flick = Math.sin(Math.PI * p); if (p >= 1) { F.cue = 0; F.flick = 0; } draw(); }
+      return;                                                             // lying still: nothing to paint
     }
     F.flick = 0;
     if (F.mode === 'pop') {
@@ -6351,13 +6542,22 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     return { road, sc, baseY, x0, Wpx, Hpx, vw, mobile, xIn: -Wpx - 10, xOut: rail ? vw - 112 - Wpx * 0.97 : vw + 12, fade: rail ? 210 : 0, top: baseY - (GROUND - TOP) * sc };
   }
 
-  function render(x) {
-    const s = st; if (!s) return; s.x = x;
-    s.a.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+  const at = x => `translate3d(${x.toFixed(2)}px,0,0)`;
+  function render(x) {   // stand at x
+    const s = st; if (!s) return;
+    if (s.move) { s.move.cancel(); s.move = null; }
+    s.a.style.transform = at(x); step(x);
+  }
+  // the browser itself carries the caravan along at its steady pace; every frame only the legs are posed for the place it has reached
+  function glide() {
+    const s = st, ms = (s.L.xOut - s.x) / s.speed * 1000;
+    s.from = s.x; s.move = s.a.animate([{ transform: at(s.x) }, { transform: at(s.L.xOut) }], { duration: Math.max(1, ms), fill: 'forwards' });
+  }
+  function step(x) {
+    const s = st; s.x = x;
     let op = 1; if (s.L.fade) { op = Math.max(0, Math.min(1, (s.L.xOut - x) / s.L.fade)); op = op * op * (3 - 2 * op); }
-    s.a.style.opacity = op.toFixed(3);
-    s.a.style.pointerEvents = op > 0.4 ? 'auto' : 'none';
-    pose(s.o, (x - s.L.x0) / s.L.sc + 4000 * CAM.S, s.Sm);
+    if (op !== s.op) { s.op = op; s.a.style.opacity = op.toFixed(3); s.a.style.pointerEvents = op > 0.4 ? 'auto' : 'none'; }
+    pose(s.o, (x - s.L.x0) / s.L.sc + 4000 * CAM.S, s.Sm); s.o.ink.draw();
   }
 
   function init(cfg) {
@@ -6367,13 +6567,13 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     const o = build(L.sc);
     const strip = document.createElement('div'); strip.className = 'mf-walk';
     strip.style.cssText = `position:absolute;left:0;top:${L.top.toFixed(1)}px;width:100%;height:${(L.Hpx + 8).toFixed(1)}px;overflow:hidden;pointer-events:none;z-index:2`;
-    o.svg.setAttribute('width', L.Wpx); o.svg.setAttribute('height', L.Hpx);
     // the caravan is a link to the tea house's page
     const a = document.createElement('a');
     a.className = 'mf-walk-link'; a.href = cfg.href || LINK; a.target = '_blank'; a.rel = 'noopener';
     a.setAttribute('aria-label', '마음찻집 링크트리 열기'); a.title = '마음찻집';
     a.style.cssText = `position:absolute;left:0;top:0;display:block;width:${L.Wpx.toFixed(1)}px;height:${L.Hpx.toFixed(1)}px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;will-change:transform`;
-    a.appendChild(o.svg); strip.appendChild(a); L.road.appendChild(strip);
+    o.ink = window.mfInk(o.svg, L.Wpx, L.Hpx, 8);
+    a.appendChild(o.ink.cv); strip.appendChild(a); L.road.appendChild(strip);
     const speed = CAM.S * L.sc / CAM.T;                                   // px per second, feet never slide
     st = { o, a, L, strip, Sm: speed * MAN.T / L.sc, speed, x: L.x0, raf: 0, on: false, last: 0, wait: 0, manual: !!cfg.manual };
     render(L.x0);
@@ -6381,22 +6581,25 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if ((reduce && !cfg.always) || cfg.manual) return st;
     const tick = t => {
-      if (!st.on || st.hold) { st.raf = 0; st.last = 0; return; }
+      if (!st.on || st.hold) { st.raf = 0; st.last = 0; if (st.move) render(st.x); return; }
       st.raf = requestAnimationFrame(tick);
       const dt = st.last ? Math.min(0.05, (t - st.last) / 1000) : 0; st.last = t;
       if (window.mfFox) window.mfFox.step(dt, st);
       if (st.wait > 0) { st.wait -= dt; return; }
-      let x = st.x + st.speed * dt;
-      if (x > st.L.xOut) { x = st.L.xIn; st.wait = 2.5; }                 // gone past: rest, then come in from the left edge
-      render(x);
+      if (a.animate && !st.move) glide();
+      const x = st.move ? st.from + st.speed * (st.move.currentTime || 0) / 1000 : st.x + st.speed * dt;
+      if (x > st.L.xOut - 0.01) { st.wait = 2.5; render(st.L.xIn); }      // gone past: rest, then come in from the left edge
+      else if (st.move) step(x); else render(x);
     };
     st.go = () => { if (!st.raf && st.on && !st.hold) st.raf = requestAnimationFrame(tick); };
+    st.nap = () => { if (st.move) document.hidden ? st.move.pause() : st.move.play(); };   // the tab is put away: wait here
     if ('IntersectionObserver' in window) {
       st.io = new IntersectionObserver(en => { en.forEach(e => { if (e.isIntersecting) { st.on = true; st.go(); } else { st.on = false; st.wait = 0; render(st.L.x0); if (window.mfFox) window.mfFox.reset(); } }); }, { rootMargin: '0px 0px -8% 0px' });
       st.io.observe(strip);
     } else { st.on = true; st.go(); }
     return st;
   }
+  document.addEventListener('visibilitychange', () => { if (st && st.nap) st.nap(); });
   window.mfWalk = { init, render, hold: v => { if (st) { st.hold = !!v; if (st.go) st.go(); } }, info: () => st && { x0: st.L.x0, baseY: st.L.baseY, speed: st.speed, xOut: st.L.xOut, xIn: st.L.xIn, sc: st.L.sc, top: st.L.top, Hpx: st.L.Hpx } };
 })();
 
@@ -6598,8 +6801,8 @@ window.MF_COVERS = {"b1":"img/71d96e84e0.webp","b2":"img/7f6f1b3d7a.webp","b3":"
     P.forEach(function (p) {
       var q = pt(p.r, p.th); p.x = q[0]; p.y = q[1]; p.d = Math.sin(p.th);
       p.el.style.transform = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)';
-      p.el.style.setProperty('--k', (1 + 0.1 * DEP * p.d).toFixed(3));
-      p.el.style.setProperty('--dim', (1 - 0.34 * DEP * (1 - p.d) / 2).toFixed(3));
+      p.el.style.setProperty('--k', (Math.round((1 + 0.1 * DEP * p.d) * 200) / 200).toFixed(3));   // 크기·밝기는 눈에 안 띄는 작은 칸으로(사이는 transition이 이음)
+      p.el.style.setProperty('--dim', (Math.round((1 - 0.34 * DEP * (1 - p.d) / 2) * 200) / 200).toFixed(3));
       p.el.style.zIndex = p.d > -0.15 ? 120 + Math.round(p.d * 20) : 60 + Math.round(p.d * 20);   // 별(100) 앞뒤
     });
     cDraw();
@@ -7127,10 +7330,10 @@ Boa.prototype.layout=function(){
 };
 Boa.prototype.position=function(keep){
   var B=this,pl=B.pl;if(!pl)return;
-  var f=B.o.follow?B.o.follow(B):null,y=f&&f.mfY||0;
-  if(f&&!f.mfFollow)f.mfFollow=function(){B.position(true)};
+  var f=B.o.follow?B.o.follow(B):null,own=!!(f&&f.mfRide),y=own?f.mfRide(B.cv):f&&f.mfY||0;   /* own: 그림판도 능선과 함께 스크롤에 묶여 있음 */
+  if(f&&!own&&!f.mfFollow)f.mfFollow=function(){B.position(true)};
   if(!keep||!B.base){var xy=B.o.anchor?B.o.anchor(B):pl;B.base={x:xy.x,y:xy.y-y}}   /* 능선이 스크롤에 밀린 만큼(mfY)을 뺀 제자리 */
-  B.ax=B.base.x;B.ay=B.base.y+y;
+  B.ax=B.base.x;B.ay=B.base.y+(own?0:y);
   var left=B.flip?B.ax-B.box.x1*B.k:B.ax+B.box.x0*B.k,top=B.ay+B.box.y0*B.k,t='translate3d('+left.toFixed(2)+'px,'+top.toFixed(2)+'px,0)';
   if(t!==B.tf)B.cv.style.transform=B.tf=t;
 };
